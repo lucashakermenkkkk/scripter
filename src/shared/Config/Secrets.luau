@@ -10,7 +10,8 @@
 
 export type Secret = { id: string, name: string, hint: string }
 
--- Named secrets (each pays RUNE_GEMS gems). Hints are shown as "???" until found.
+-- Named secrets (each pays RUNE_GEMS gems). Names show as "???" until found;
+-- hints are always visible as teasers.
 local list: { Secret } = {
 	{ id = "first_rune", name = "Rune Reader", hint = "Some stones whisper when you get close." },
 	{ id = "all_runes", name = "The 46 Runes", hint = "6 in the hub, 5 on every island." },

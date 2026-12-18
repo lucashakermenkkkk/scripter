@@ -1,0 +1,69 @@
+--!strict
+-- Keeps the voxel pickaxe Tool in every character's hands matching the
+-- profile's pickaxe tier (after spawning, buying an upgrade or rebirthing).
+-- Purely cosmetic: mining damage is always computed from the profile.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local PickaxeModels = require(ReplicatedStorage.Shared.Models.PickaxeModels)
+local DataService = require(script.Parent.DataService)
+
+local ToolService = {}
+
+local CHECK_INTERVAL = 1
+
+local function currentTool(character: Model): Tool?
+	for _, child in character:GetChildren() do
+		if child:IsA("Tool") and child:GetAttribute("Tier") ~= nil then
+			return child
+		end
+	end
+	return nil
+end
+
+function ToolService.sync(player: Player)
+	local character = player.Character
+	local profile = DataService.get(player)
+	if not character or not profile then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	local tool = currentTool(character)
+	if tool and tool:GetAttribute("Tier") == profile.pickaxe then
+		return
+	end
+	if tool then
+		tool:Destroy()
+	end
+	-- Drop stray copies left in the Backpack.
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if backpack then
+		for _, child in backpack:GetChildren() do
+			if child:IsA("Tool") and child:GetAttribute("Tier") ~= nil then
+				child:Destroy()
+			end
+		end
+	end
+	local newTool = PickaxeModels.buildTool(profile.pickaxe)
+	newTool.Parent = character
+end
+
+function ToolService.start()
+	task.spawn(function()
+		while true do
+			task.wait(CHECK_INTERVAL)
+			for _, player in Players:GetPlayers() do
+				local ok, err = pcall(ToolService.sync, player)
+				if not ok then
+					warn(`[ToolService] {player.Name}: {err}`)
+				end
+			end
+		end
+	end)
+end
+
+return ToolService

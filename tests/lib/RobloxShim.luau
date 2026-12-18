@@ -182,6 +182,54 @@ function RandomShim:NextInteger(min: number, max: number): number
 	return math.min(max, min + math.floor((max - min + 1) * self:_next()))
 end
 
+-- Errors raised in spawned/deferred/delayed threads (server loops, client
+-- controllers, signal handlers) are recorded here so specs can fail on them
+-- instead of only printing to stderr.
+Shim.errors = {}
+local function guard(fn)
+	if type(fn) ~= "function" then
+		return fn
+	end
+	return function(...)
+		local ok, err = pcall(fn, ...)
+		if not ok then
+			table.insert(Shim.errors, tostring(err))
+			print("[thread error]", err)
+		end
+	end
+end
+Shim.guard = guard
+local guardedTask = setmetatable({
+	spawn = function(fn, ...)
+		return task.spawn(guard(fn), ...)
+	end,
+	defer = function(fn, ...)
+		return task.defer(guard(fn), ...)
+	end,
+	delay = function(seconds, fn, ...)
+		return task.delay(seconds, guard(fn), ...)
+	end,
+}, { __index = task })
+
+-- Datatypes Lune does not provide (only their shape matters in tests).
+local TweenInfoShim = {
+	new = function(time, style, direction, repeatCount, reverses, delay)
+		return {
+			Time = time or 1,
+			EasingStyle = style,
+			EasingDirection = direction,
+			RepeatCount = repeatCount or 0,
+			Reverses = reverses or false,
+			DelayTime = delay or 0,
+		}
+	end,
+}
+local RaycastParamsShim = {
+	new = function()
+		return { FilterType = nil, FilterDescendantsInstances = {}, IgnoreWater = false }
+	end,
+}
+
 local dataModel = roblox.Instance.new("DataModel")
 local replicatedProxy
 
@@ -239,7 +287,7 @@ shimRequire = function(target)
 		environment = {
 			script = target,
 			require = shimRequire,
-			task = task,
+			task = guardedTask,
 			Color3 = roblox.Color3,
 			Vector3 = roblox.Vector3,
 			Vector2 = roblox.Vector2,
@@ -255,6 +303,9 @@ shimRequire = function(target)
 			Font = roblox.Font,
 			Instance = roblox.Instance,
 			Random = RandomShim,
+			TweenInfo = TweenInfoShim,
+			RaycastParams = RaycastParamsShim,
+			Ray = roblox.Ray,
 			game = game,
 			warn = function(...)
 				if Shim.onWarn then

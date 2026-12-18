@@ -1,0 +1,247 @@
+--!nocheck
+-- Integration: boots the real client (src/client/init.client) for a player
+-- on top of the real server, then drives the UI like a player would: open
+-- every screen, buy through the shop, hatch from the egg stand, equip from
+-- the pet inventory, inscribe at the Word Forge, toggle settings and replay
+-- every visual effect. Instance property names are validated by Lune's
+-- reflection database and every thread error is captured.
+return function(t, Shim)
+	local it, expect = t.it, t.expect
+	local task = require("@lune/task")
+	local Engine = require("../lib/Engine")
+	local roblox = Shim.roblox
+
+	Engine.boot(Shim)
+
+	local Worlds = Shim.require("src/shared/Config/Worlds.luau")
+	local Eggs = Shim.require("src/shared/Config/Eggs.luau")
+	local DataService = Shim.require("src/server/Systems/DataService.luau")
+	local WorldService = Shim.require("src/server/Systems/WorldService.luau")
+
+	local player, gui, State, Windows
+	local errorsBefore = #Shim.errors
+	local warningsBefore = #Engine.warnings
+
+	local function profile()
+		return DataService.get(player)
+	end
+
+	local function newWarnings()
+		local list = {}
+		for i = warningsBefore + 1, #Engine.warnings do
+			table.insert(list, Engine.warnings[i])
+		end
+		return list
+	end
+
+	it("boots the client and receives the first snapshot", function()
+		player = Engine.addPlayer(9001, "Pixel", function(p)
+			gui = Engine.bootClient(p)
+		end)
+		State = Shim.require("src/client/State.luau")
+		Windows = Shim.require("src/client/UI/Windows.luau")
+		expect(Engine.waitFor(function()
+			return State.profile ~= nil and State.stats ~= nil
+		end, 4)).toBeTruthy()
+		for _, name in { "HUD", "Menus", "Notifications", "Effects", "Tutorial", "ZoneTitle" } do
+			expect(gui:FindFirstChild(name) ~= nil).toBeTruthy()
+		end
+		local menu = gui.HUD.Root.Menu
+		expect(#menu:GetChildren() >= 11).toBeTruthy()
+	end)
+
+	it("opens every screen without build errors", function()
+		local eggId = Eggs.list[1].id
+		local screens = {
+			{ "Shop", "pickaxe" },
+			{ "Shop", "backpack" },
+			{ "Pets" },
+			{ "Egg", eggId },
+			{ "Forge" },
+			{ "Skills" },
+			{ "Rebirth" },
+			{ "Quests" },
+			{ "Rewards" },
+			{ "Rewards", "gifts" },
+			{ "Rewards", "codes" },
+			{ "Worlds", "canyon" },
+			{ "Secrets" },
+			{ "Store", "vip" },
+			{ "Settings" },
+			{ "Admin" },
+		}
+		for _, args in screens do
+			Windows.open(table.unpack(args))
+			task.wait(0.03)
+			expect(Windows.current()).toBe(args[1])
+			local frame = gui.Menus.Holder:FindFirstChild(args[1])
+			expect(frame ~= nil).toBeTruthy()
+		end
+		Windows.close()
+		expect(Windows.current()).toBe(nil)
+		local list = newWarnings()
+		if #list > 0 then
+			error(table.concat(list, "\n"))
+		end
+	end)
+
+	it("uses the admin panel and the shop through real buttons", function()
+		Windows.open("Admin")
+		Engine.click(Engine.findButton(gui.Menus, "%+1M coins"))
+		expect(Engine.waitFor(function()
+			return State.profile.coins >= 1_000_000
+		end, 2)).toBeTruthy()
+
+		Windows.open("Shop", "pickaxe")
+		task.wait(0.05)
+		local buy = Engine.findButton(gui.Menus, "🪙")
+		expect(buy ~= nil).toBeTruthy()
+		Engine.click(buy)
+		expect(Engine.waitFor(function()
+			return profile().pickaxe == 2 and State.profile.pickaxe == 2
+		end, 2)).toBeTruthy()
+		Windows.close()
+	end)
+
+	it("hatches from the egg screen and shows the reveal", function()
+		local world = Worlds.byId[WorldService.zone(player)] or Worlds.list[1]
+		local eggId = world.eggId
+		Engine.moveTo(player, WorldService.anchors().eggs[eggId])
+		task.wait(0.6)
+		Windows.open("Egg", eggId)
+		local pets = #profile().pets
+		Engine.click(Engine.findButton(gui.Menus, "HATCH x1"))
+		expect(Engine.waitFor(function()
+			return #profile().pets == pets + 1
+		end, 3)).toBeTruthy()
+		expect(Engine.waitFor(function()
+			return gui:FindFirstChild("Reveal") ~= nil
+		end, 2)).toBeTruthy()
+		Windows.close()
+	end)
+
+	it("equips from the pet inventory and spawns a follower", function()
+		Windows.open("Pets")
+		task.wait(0.05)
+		local card
+		for _, d in gui.Menus.Holder.Pets:GetDescendants() do
+			if d:IsA("TextButton") and d.Text == "" and not d:FindFirstChild("Face") then
+				card = d
+				break
+			end
+		end
+		expect(card ~= nil).toBeTruthy()
+		Engine.click(card)
+		Engine.click(Engine.findButton(gui.Menus, "^EQUIP$"))
+		expect(Engine.waitFor(function()
+			return #profile().equipped >= 1
+		end, 2)).toBeTruthy()
+		Engine.changed(player, "EquippedPets", true)
+		local folder = Engine.dataModel:GetService("Workspace"):FindFirstChild("ClientPets")
+		expect(Engine.waitFor(function()
+			return folder ~= nil and #folder:GetChildren() >= 1
+		end, 2)).toBeTruthy()
+		Windows.close()
+	end)
+
+	it("previews and inscribes a near-miss word at the forge", function()
+		local word = "pneumoultramicroscopicossilicovulcanoconiotico" -- no accent: 45/46
+		Engine.fire(player, "AdminCommand", "letters", word)
+		Engine.fire(player, "Travel", Worlds.HUB_ID)
+		task.wait(0.6)
+		Engine.moveTo(player, WorldService.anchors().forge)
+		task.wait(0.6)
+		Windows.open("Forge")
+		task.wait(0.05)
+		local forge = gui.Menus.Holder:FindFirstChild("Forge")
+		local input = forge:FindFirstChild("Word", true)
+		input.Text = word
+		Engine.changed(input, "Text")
+		-- pick the first pet in the picker
+		local row
+		for _, d in forge:GetDescendants() do
+			if d:IsA("TextButton") and d.Text == "" and not d:FindFirstChild("Face") then
+				row = d
+			end
+		end
+		expect(row ~= nil).toBeTruthy()
+		Engine.click(row)
+		local uid = State.profile.pets[1].uid
+		Engine.click(Engine.findButton(forge, "INSCRIBE"))
+		expect(Engine.waitFor(function()
+			for _, pet in profile().pets do
+				if pet.level >= 40 then
+					return true
+				end
+			end
+			return false
+		end, 3)).toBeTruthy()
+		expect(uid ~= nil).toBeTruthy()
+		Windows.close()
+	end)
+
+	it("saves settings from the settings screen", function()
+		Windows.open("Settings")
+		task.wait(0.05)
+		local on = Engine.findButton(gui.Menus, "^ON$")
+		expect(on ~= nil).toBeTruthy()
+		Engine.click(on)
+		expect(Engine.waitFor(function()
+			local s = profile().settings
+			return s.music == false or s.sfx == false
+		end, 2)).toBeTruthy()
+		Windows.close()
+	end)
+
+	it("plays every effect, toast and announcement", function()
+		local Net = Engine.Net
+		local origin = roblox.Vector3.new(0, 5, 0)
+		Net.event("Effect").OnClientEvent:Fire("Break", origin, "meteor")
+		Net.event("Effect").OnClientEvent:Fire("Crit", origin)
+		Net.event("Effect").OnClientEvent:Fire("Rebirth", 3)
+		Net.event("Effect").OnClientEvent:Fire("Secret", "the_word")
+		Net.event("Effect").OnClientEvent:Fire("Rune", 4, 12)
+		Net.event("Effect").OnClientEvent:Fire("Teleport", "hub")
+		Net.event("Effect").OnClientEvent:Fire("Purchase", "pickaxe", 2)
+		Net.event("Effect").OnClientEvent:Fire("BagFull")
+		Net.event("Effect").OnClientEvent:Fire("PromptPass", "autoMine")
+		task.wait(0.05)
+		expect(Windows.current()).toBe("Store")
+		Net.event("Effect").OnClientEvent:Fire("PromptUnlock", "canyon")
+		task.wait(0.05)
+		expect(Windows.current()).toBe("Worlds")
+		Windows.close()
+		Net.event("OreMined").OnClientEvent:Fire("meteor", 0, 5, { "p", "ó" }, origin, 1000)
+		Net.event("Sold").OnClientEvent:Fire(46_000, 46, true, false)
+		Net.event("Sold").OnClientEvent:Fire(500, 10, false, true)
+		Net.event("Announce").OnClientEvent:Fire("Pixel forged an APEIRON pet!", roblox.Color3.new(1, 1, 0))
+		Net.event("Notify").OnClientEvent:Fire("Hello", "rare")
+		Net.event("ServerState").OnClientEvent:Fire({
+			event = "golden",
+			eventEndsAt = os.time() + 60,
+			serverLuckEndsAt = os.time() + 30,
+			uniqueOwner = "Somebody",
+		})
+		task.wait(1.2)
+		expect(gui.Notifications.Root.EventBanner.Visible).toBe(true)
+	end)
+
+	it("leaves without client or server errors", function()
+		Windows.close()
+		Engine.stopClient()
+		Engine.removePlayer(player)
+		task.wait(0.2)
+		local errors = {}
+		for i = errorsBefore + 1, #Shim.errors do
+			table.insert(errors, Shim.errors[i])
+		end
+		for _, line in newWarnings() do
+			if string.find(line, "failed", 1, true) or string.find(line, "error", 1, true) then
+				table.insert(errors, line)
+			end
+		end
+		if #errors > 0 then
+			error(table.concat(errors, "\n"))
+		end
+	end)
+end

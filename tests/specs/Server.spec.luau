@@ -375,6 +375,9 @@ return function(t, Shim)
 	it("finished without server errors", function()
 		task.wait(0.3)
 		local errs = failures()
+		for _, line in Shim.errors do
+			table.insert(errs, "[thread] " .. line)
+		end
 		Engine.stop()
 		if process_env_verbose then
 			for _, line in Engine.warnings do

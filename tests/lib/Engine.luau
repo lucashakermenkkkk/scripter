@@ -42,7 +42,16 @@ local function newSignal()
 			table.insert(list, fn)
 		end
 		for _, fn in list do
-			task.spawn(fn, ...)
+			task.spawn(function(...)
+				local ok, err = pcall(fn, ...)
+				if not ok then
+					local shim = Engine.Shim
+					if shim then
+						table.insert(shim.errors, tostring(err))
+					end
+					print("[handler error]", err)
+				end
+			end, ...)
 		end
 	end
 	function signal:Wait()
@@ -85,6 +94,12 @@ for _, spec in
 		{ "ProximityPrompt", { "Triggered", "PromptShown", "PromptHidden" } },
 		{ "RemoteEvent", { "OnServerEvent", "OnClientEvent" } },
 		{ "Humanoid", { "Died" } },
+		-- client-side events (inherited by every subclass)
+		{ "Instance", { "Destroying", "AncestryChanged", "DescendantAdded", "ChildAdded", "ChildRemoved" } },
+		{ "GuiButton", { "Activated", "MouseButton1Down", "MouseButton1Up", "MouseEnter", "MouseLeave" } },
+		{ "TextBox", { "FocusLost", "Focused" } },
+		{ "Sound", { "Ended", "Played" } },
+		{ "ProximityPromptService", { "PromptTriggered" } },
 	}
 do
 	for _, eventName in spec[2] do
@@ -155,12 +170,79 @@ roblox.implementMethod("RunService", "IsClient", function()
 end)
 roblox.implementMethod("RemoteEvent", "FireClient", function(remote, player, ...)
 	table.insert(Engine.clientLog, { player = player, name = remote.Name, args = table.pack(...) })
+	if Engine.localPlayer ~= nil and player == Engine.localPlayer then
+		remote.OnClientEvent:Fire(...)
+	end
 end)
 roblox.implementMethod("RemoteEvent", "FireAllClients", function(remote, ...)
 	table.insert(Engine.clientLog, { player = nil, name = remote.Name, args = table.pack(...) })
+	if Engine.localPlayer ~= nil then
+		remote.OnClientEvent:Fire(...)
+	end
 end)
+-- Client -> server, as the emulated LocalPlayer.
+roblox.implementMethod("RemoteEvent", "FireServer", function(remote, ...)
+	remote.OnServerEvent:Fire(Engine.localPlayer, ...)
+end)
+roblox.implementMethod("RemoteFunction", "InvokeServer", function(remote, ...)
+	local handler = invokeHandlers[remote]
+	assert(handler, `no OnServerInvoke for {remote.Name}`)
+	return handler(Engine.localPlayer, ...)
+end)
+
+-- Change signals cannot be wired to real property writes in Lune; specs fire
+-- them explicitly with Engine.changed(instance, name).
+local function bagSignal(instance, key)
+	local bag = instanceSignals[instance]
+	if not bag then
+		bag = {}
+		instanceSignals[instance] = bag
+	end
+	local signal = bag[key]
+	if not signal then
+		signal = newSignal()
+		bag[key] = signal
+	end
+	return signal
+end
+roblox.implementMethod("Instance", "GetPropertyChangedSignal", function(instance, name)
+	return bagSignal(instance, "prop:" .. name)
+end)
+roblox.implementMethod("Instance", "GetAttributeChangedSignal", function(instance, name)
+	return bagSignal(instance, "attr:" .. name)
+end)
+function Engine.changed(instance, name: string, attribute: boolean?)
+	bagSignal(instance, (if attribute then "attr:" else "prop:") .. name):Fire()
+	task.wait()
+end
+roblox.implementMethod("Model", "GetBoundingBox", function(model)
+	local minV, maxV
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local p, half = d.CFrame.Position, d.Size / 2
+			local lo, hi = p - half, p + half
+			minV = if minV then minV:Min(lo) else lo
+			maxV = if maxV then maxV:Max(hi) else hi
+		end
+	end
+	if not minV then
+		return roblox.CFrame.new(), roblox.Vector3.zero
+	end
+	return roblox.CFrame.new((minV + maxV) / 2), maxV - minV
+end)
+roblox.implementMethod("Camera", "ViewportPointToRay", function(camera, x, y)
+	return { Origin = camera.CFrame.Position, Direction = camera.CFrame.LookVector }
+end)
+roblox.implementMethod("Workspace", "Raycast", function()
+	return nil
+end)
+roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+	return os.time()
+end)
+roblox.implementMethod("Sound", "Play", function() end)
+roblox.implementMethod("Sound", "Stop", function() end)
 for _, className in
-	{ "Model", "Folder", "Player", "Part", "Workspace", "Players", "SurfaceGui", "BillboardGui" }
+	{ "Model", "Folder", "Player", "Part", "Workspace", "Players", "SurfaceGui", "BillboardGui", "PlayerGui" }
 do
 	roblox.implementMethod(className, "WaitForChild", function(instance, name, timeout)
 		local deadline = os.clock() + (timeout or 5)
@@ -335,11 +417,77 @@ function HttpService:GenerateGUID()
 	return tostring(math.random(1, 2 ^ 30))
 end
 
+-- Client-side engine services.
+local TweenService = {}
+function TweenService:Create(instance, _info, goal)
+	local tween = { Completed = newSignal() }
+	function tween:Play()
+		for key, value in goal do
+			instance[key] = value -- validated against the reflection database
+		end
+		tween.Completed:Fire(roblox.Enum.PlaybackState.Completed)
+	end
+	function tween:Cancel() end
+	function tween:Pause() end
+	return tween
+end
+
+local UserInputService = {
+	TouchEnabled = false,
+	KeyboardEnabled = true,
+	MouseEnabled = true,
+	InputBegan = newSignal(),
+	InputChanged = newSignal(),
+	InputEnded = newSignal(),
+}
+function UserInputService:GetMouseLocation()
+	return roblox.Vector2.new(640, 380)
+end
+
+local CollectionService = {}
+local tagIndex, tagIndexAt = nil, 0
+local tagSignals = {}
+function CollectionService:GetTagged(tag)
+	if not tagIndex or os.clock() - tagIndexAt > 2 then
+		tagIndex = {}
+		tagIndexAt = os.clock()
+		for _, d in Engine.dataModel:GetService("Workspace"):GetDescendants() do
+			for _, name in d:GetTags() do
+				tagIndex[name] = tagIndex[name] or {}
+				table.insert(tagIndex[name], d)
+			end
+		end
+	end
+	return table.clone(tagIndex[tag] or {})
+end
+local function tagSignal(kind, tag)
+	local key = kind .. tag
+	tagSignals[key] = tagSignals[key] or newSignal()
+	return tagSignals[key]
+end
+function CollectionService:GetInstanceAddedSignal(tag)
+	return tagSignal("added:", tag)
+end
+function CollectionService:GetInstanceRemovedSignal(tag)
+	return tagSignal("removed:", tag)
+end
+
+local Debris = {}
+function Debris:AddItem(instance, seconds)
+	task.delay(seconds or 10, function()
+		instance:Destroy()
+	end)
+end
+
 -- ── Boot ─────────────────────────────────────────────────────────────────
 
 local closeCallbacks = {}
 
 function Engine.boot(Shim)
+	if Engine.booted then
+		return
+	end
+	Engine.booted = true
 	Engine.Shim = Shim
 	Engine.dataModel = Shim.dataModel
 	Shim.services.DataStoreService = DataStoreService
@@ -432,6 +580,7 @@ function Engine.spawnCharacter(player, position)
 	root.Size = roblox.Vector3.new(2, 2, 1)
 	root.CFrame = roblox.CFrame.new(position or roblox.Vector3.new(0, 5, 0))
 	root.Position = root.CFrame.Position
+	root.AssemblyLinearVelocity = roblox.Vector3.zero -- no default in Lune
 	root.Parent = character
 	local humanoid = roblox.Instance.new("Humanoid")
 	humanoid.Health = 100
@@ -443,12 +592,15 @@ function Engine.spawnCharacter(player, position)
 	return character
 end
 
-function Engine.addPlayer(userId: number, name: string)
+function Engine.addPlayer(userId: number, name: string, prepare: ((any) -> ())?)
 	local player = roblox.Instance.new("Player")
 	player.Name = name
 	player.DisplayName = name
 	player.UserId = userId
 	player.MembershipType = roblox.Enum.MembershipType.None
+	if prepare then
+		prepare(player) -- e.g. boot the client before the server sees the join
+	end
 	player.Parent = players()
 	players().PlayerAdded:Fire(player)
 	Engine.spawnCharacter(player)
@@ -507,6 +659,69 @@ end
 
 function Engine.clearLog()
 	table.clear(Engine.clientLog)
+end
+
+-- ── Client ───────────────────────────────────────────────────────────────
+
+-- Boots src/client/init.client as `player` (call from addPlayer's prepare
+-- hook so the client listens before the server sends the first snapshot).
+function Engine.bootClient(player)
+	local Shim = Engine.Shim
+	Engine.localPlayer = player
+	players().LocalPlayer = player
+	local playerGui = roblox.Instance.new("PlayerGui")
+	playerGui.Parent = player
+	local workspace = Engine.dataModel:GetService("Workspace")
+	local camera = roblox.Instance.new("Camera")
+	camera.CFrame = roblox.CFrame.new(0, 40, 60)
+	camera.ViewportSize = roblox.Vector2.new(1280, 720)
+	camera.Parent = workspace
+	workspace.CurrentCamera = camera
+	Shim.services.TweenService = TweenService
+	Shim.services.UserInputService = UserInputService
+	Shim.services.CollectionService = CollectionService
+	Shim.services.Debris = Debris
+	Engine.UserInputService = UserInputService
+	Shim.require("src/client")
+	Engine.clientRunning = true
+	task.spawn(function()
+		local last = os.clock()
+		while Engine.clientRunning do
+			task.wait(1 / 30)
+			local now = os.clock()
+			Engine.dataModel:GetService("RunService").RenderStepped:Fire(now - last)
+			last = now
+		end
+	end)
+	return playerGui
+end
+
+function Engine.stopClient()
+	Engine.clientRunning = false
+	Engine.localPlayer = nil
+end
+
+-- Simulated tap on a GuiButton.
+function Engine.click(button)
+	button.MouseButton1Down:Fire()
+	button.MouseButton1Up:Fire()
+	button.Activated:Fire()
+	task.wait()
+end
+
+-- Finds a descendant TextButton whose label (Face.Text or Text) matches.
+function Engine.findButton(root, pattern: string)
+	for _, d in root:GetDescendants() do
+		if d:IsA("TextButton") then
+			local face = d:FindFirstChild("Face")
+			local label = face and face:FindFirstChild("Text")
+			local text = if label then label.Text else d.Text
+			if string.find(text, pattern) then
+				return d
+			end
+		end
+	end
+	return nil
 end
 
 return Engine

@@ -144,6 +144,29 @@ function RewardService.claimVipChest(player: Player): boolean
 	return true
 end
 
+-- Client preferences (music, sfx, low graphics, hide other pets). Only the
+-- known boolean keys are accepted; anything else is ignored.
+local SETTING_KEYS: { [string]: boolean } =
+	{ music = true, sfx = true, lowGraphics = true, hideOtherPets = true }
+
+function RewardService.setSetting(player: Player, key: unknown, value: unknown): boolean
+	local name = Guard.str(key, 24)
+	local flag = Guard.bool(value)
+	if not name or flag == nil or not SETTING_KEYS[name] then
+		return false
+	end
+	local profile = DataService.get(player)
+	if not profile then
+		return false
+	end
+	if (profile.settings :: any)[name] == flag then
+		return true
+	end
+	(profile.settings :: any)[name] = flag
+	DataService.markDirty(player, "settings")
+	return true
+end
+
 function RewardService.init()
 	Remote.on("ClaimDaily", 0.5, 2, function(player)
 		RewardService.claimDaily(player)
@@ -156,6 +179,9 @@ function RewardService.init()
 	end)
 	Remote.on("ClaimVipChest", 0.5, 2, function(player)
 		RewardService.claimVipChest(player)
+	end)
+	Remote.on("SetSetting", 4, 8, function(player, key: unknown, value: unknown)
+		RewardService.setSetting(player, key, value)
 	end)
 	Remote.invoke("RedeemCode", 0.5, 3, function(player, code: unknown)
 		local text = Guard.str(code, 32)
