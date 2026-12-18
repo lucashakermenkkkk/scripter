@@ -90,7 +90,7 @@
 | 5–8 | `3b8106a` | 21 sistemas de gameplay: mineração, pets, ovos, forja, rebirth, habilidades, missões, recompensas, eventos, segredos, admin |
 | 9 | `e584dc9` | Cliente: UI retrô, HUD, 13 telas, mineração, pets seguidores, VFX, tutorial, áudio |
 | 10 | `f9b5e13` | Assets originais: 66 texturas, 20 ícones, 28 áudios chiptune, arte-chave, upload Open Cloud |
-| 11–12 | este | QA final, tag VIP no chat, documentação completa |
+| 11–12 | 515db91 | QA final, tag VIP no chat, documentação completa |
 
 ### Como o projeto foi validado
 
