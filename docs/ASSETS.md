@@ -6,13 +6,16 @@ pacotes da Toolbox nem de marcas de terceiros.
 
 | Tipo | Quantidade | Ferramenta | Saída |
 | --- | --- | --- | --- |
-| Texturas pixel 16×16 (×16 = 256 px) | 66 | `tools/build_textures.py` | `assets/textures/` |
+| Texturas de minério 16×16 (×16 = 256 px) | 48 | `tools/build_textures.py` | `assets/textures/ore_*` |
+| Studs, inlets e estrela do spawn (256 px, suaves) | 3 | `tools/build_textures.py` | `assets/textures/` |
+| Skyboxes "sunset" e "night" (6 faces de 512 px) | 12 | `tools/build_sky.py` | `assets/skies/` |
 | Ícones de UI 32×32 (×8 = 256 px) | 20 | `tools/build_icons.py` | `assets/images/` |
 | Efeitos sonoros chiptune | 19 | `tools/build_audio.py` | `assets/audio/sfx_*.ogg` |
 | Músicas em loop (1 por zona) | 9 | `tools/build_audio.py` | `assets/audio/music_*.ogg` |
 | Ícone do jogo e thumbnails | 1 + 2 | Higgsfield + `tools/build_art.py` | `assets/art/` |
 
 ![texturas](img/textures.png)
+![céus](img/skies.png)
 ![ícones](img/icons.png)
 ![arte](img/art.jpg)
 
@@ -21,6 +24,7 @@ pacotes da Toolbox nem de marcas de terceiros.
 ```bash
 lune run tools/dump_config      # exporta mundos, minérios e pets para build/config.json
 python3 tools/build_textures.py # precisa de Pillow e numpy
+python3 tools/build_sky.py      # numpy + Pillow, cerca de 45 s
 python3 tools/build_icons.py
 python3 tools/build_audio.py    # precisa de ffmpeg com libvorbis
 python3 tools/build_art.py      # título em fonte pixel sobre a arte de assets/art/raw
@@ -30,17 +34,38 @@ Os scripts são determinísticos: rodar de novo produz os mesmos arquivos.
 
 ### Texturas
 
-- O jogo desenha em 16×16 e amplia ×16 com *nearest neighbour*. O `Texture` do
-  Roblox filtra de forma bilinear, e a ampliação mantém os pixels nítidos.
+- O mapa usa o visual clássico de plástico com studs (2007-2008): cores
+  BrickColor (`Worlds.PALETTE`), topo com studs e laterais lisas.
 - As texturas são **overlays RGBA**: a cor da `Part` aparece por baixo, então
-  um mesmo arquivo serve para variações de cor.
-- Cada zona tem um estilo próprio de topo e uma lateral estratificada:
-  - `top_<zona>`: grama, areia, neve, basalto com rachaduras brilhantes,
-    estrelas, facetas de cristal, mármore com ouro, glitch.
-  - `side_<zona>`: a lateral estratificada.
-- Cada minério (`ore_<id>`) ganha mais veios, aglomerados e pixels arco-íris
-  conforme a raridade sobe.
+  um mesmo arquivo serve para qualquer cor.
+- `studs.png` e `inlet.png` têm 2×2 studs por tile (`StudsPerTileU/V = 2`).
+  São desenhados 4× maiores e reduzidos, então as bordas saem suaves, com luz
+  em cima à esquerda e sombra embaixo à direita.
+  - `Voxel.studs` aplica `studs` no topo e `inlet` embaixo, com as superfícies
+    lisas. É o caminho que a Roblox recomenda.
+  - Sem os ids enviados, usa `SurfaceType.Studs/Inlet` como reserva.
+- `spawn_star.png` é a marca própria do spawn: uma estrela preta de 10 pontas
+  num anel. Sem o id, o spawn ganha uma estrela de 8 pontas feita de peças.
+- Os minérios (`ore_<id>`) continuam em pixel art 16×16, ampliados ×16 com
+  *nearest neighbour* para continuarem nítidos com o filtro bilinear do
+  Roblox. Eles ganham mais veios, aglomerados e pixels arco-íris conforme a
+  raridade sobe.
 - Todas emendam sem costura (tileable). Isso foi conferido em `docs/img/textures.png`.
+
+### Céus
+
+- Cada pixel vem da sua direção 3D. Por isso as faces emendam sem costura.
+- A orientação das faces foi medida no Studio com faces de teste rotuladas:
+  - olhando para −Z aparece `Ft`, para +Z `Bk`, para +X `Lf` e para −X `Rt`;
+  - o topo da imagem de `Up` aponta para +X, e o de `Dn` para −X.
+- `sunset`: zênite vermelho escuro, horizonte laranja e amarelo, nuvens fbm
+  densas e avermelhadas e um brilho na direção do sol às 17h36
+  (`ClockTime 17.6`).
+- `night`: violeta escuro com estrelas e uma nebulosa leve. É usado no Cosmic
+  Void e no Apeiron Rift.
+- O `WorldController` monta um `Sky` por zona a partir de `AssetIds.skies`.
+  Sem os ids, uma `Atmosphere` avermelhada (`Color 255,120,60`,
+  `Decay 120,20,10`, `Density 0.3`) pinta o pôr do sol.
 
 ### Áudio
 
@@ -97,7 +122,7 @@ Os scripts são determinísticos: rodar de novo produz os mesmos arquivos.
 3. Rode:
 
    ```bash
-   python3 tools/upload_assets.py --dry-run   # lista o que seria enviado (114 arquivos)
+   python3 tools/upload_assets.py --dry-run   # lista o que seria enviado (111 arquivos)
    python3 tools/upload_assets.py             # envia e gera src/shared/AssetIds.luau
    ```
 
@@ -105,7 +130,8 @@ Os scripts são determinísticos: rodar de novo produz os mesmos arquivos.
    costuma abrir o atalho da Microsoft Store. O `.env` pode ser salvo em
    UTF-8, UTF-8 com BOM ou UTF-16 (o padrão do `>` no PowerShell 5.1).
 
-O script sobe PNGs como `Decal` e OGGs como `Audio`. Depois, ele:
+O script sobe PNGs (texturas, ícones e céus) como `Decal` e OGGs como `Audio`.
+Depois, ele:
 
 - acompanha cada *Operation* até ela terminar;
 - guarda um hash por arquivo em `build/asset_cache.json`, então rodar de novo
@@ -114,11 +140,13 @@ O script sobe PNGs como `Decal` e OGGs como `Audio`. Depois, ele:
 
 Sem ids, o jogo continua 100 % jogável:
 
-- materiais nativos no lugar das texturas;
+- studs nativos (`SurfaceType`) no lugar das texturas de studs;
+- `Atmosphere` avermelhada no lugar do skybox;
 - emoji ou letras no lugar dos ícones;
 - silêncio no lugar do áudio.
 
-Os testes cobrem os dois cenários, sem ids e com todos os 114 ids.
+Os testes do mapa cobrem os dois cenários: sem ids e com ids nas texturas de
+studs, no decal do spawn e nos céus (`Shim.isolated` em `tests/lib/RobloxShim.luau`).
 
 > O Roblox modera todo upload. Áudios podem levar alguns minutos para serem
 > aprovados, e há uma cota mensal de uploads de áudio por conta.

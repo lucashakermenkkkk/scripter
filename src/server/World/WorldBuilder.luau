@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local AssetIds = require(Shared.AssetIds)
 local Eggs = require(Shared.Config.Eggs)
 local Game = require(Shared.Config.Game)
 local NumberFormat = require(Shared.Util.NumberFormat)
@@ -133,7 +134,6 @@ local function buildIsland(
 
 	Island.build({
 		name = "Island",
-		textureId = world.id,
 		frame = frame,
 		radius = radius,
 		theme = theme,
@@ -252,6 +252,155 @@ local function buildIsland(
 	}
 end
 
+-- ── classic hub dressing ────────────────────────────────────────────────
+
+local PALETTE = Worlds.PALETTE
+local PLAZA_HALF = 20 -- the low walls run along this square
+local WALL_HEIGHT = 2.4 -- two bricks
+local OPENING = 5 -- half-width of the four walkways out of the plaza
+local CANAL_INNER, CANAL_OUTER = 14, 18
+local TOWER_RADII = { 93, 89, 97, 78 }
+local TOWER_TURNS = { 0, math.rad(8), -math.rad(8) } -- nudges around the spoke
+
+-- First free tower spot on a spoke: each radius on the spoke itself, then
+-- turned a few degrees either way (a rune can sit right on the spoke).
+local function towerSpot(spokeDir: Vector3, reserved: Reserved): Vector3?
+	for _, turn in TOWER_TURNS do
+		local dir = CFrame.Angles(0, turn, 0):VectorToWorldSpace(spokeDir)
+		for _, r in TOWER_RADII do
+			if free(reserved, dir * r, 5) then
+				return dir * r
+			end
+		end
+	end
+	return nil
+end
+
+-- Our own spawn mark. The uploaded decal (a 10-point star) when there is one,
+-- else an 8-point star made of two thin black squares.
+local function spawnStar(spawnLocation: SpawnLocation)
+	local id = AssetIds.textures.spawn_star
+	if id and id ~= "" then
+		local decal = Instance.new("Decal")
+		decal.Name = "SpawnStar"
+		decal.Texture = id
+		decal.Face = Enum.NormalId.Top
+		decal.Parent = spawnLocation
+		return
+	end
+	local top = spawnLocation.CFrame * CFrame.new(0, spawnLocation.Size.Y / 2 + 0.03, 0)
+	for _, angle in { 0, math.pi / 4 } do
+		local square = Voxel.block({
+			name = "SpawnStar",
+			size = Vector3.new(5, 0.05, 5),
+			cframe = top * CFrame.Angles(0, angle, 0),
+			color = PALETTE.black,
+			canCollide = false,
+			castShadow = false,
+			parent = spawnLocation,
+		})
+		square.CanQuery = false
+		square.CanTouch = false
+	end
+end
+
+local function brick(parent: Instance, name: string, cf: CFrame, size: Vector3, color: Color3): Part
+	return Voxel.block({ name = name, size = size, cframe = cf, color = color, studs = true, parent = parent })
+end
+
+-- Low green and blue walls around the plaza, a blue canal inside them and
+-- tall green towers between the portals. Pieces that would land on a rune,
+-- a meteor spot or a landmark are skipped.
+local function classicHub(hub: Instance, frame: CFrame, reserved: Reserved)
+	local model = Voxel.model("Classic", hub)
+	local colors = { PALETTE.brightGreen, PALETTE.brightBlue }
+
+	-- walls: two segments per side, leaving a walkway in the middle
+	local length = PLAZA_HALF + 1 - OPENING
+	local mid = OPENING + length / 2
+	local segment = 0
+	for _, side in
+		{ Vector3.new(0, 0, -1), Vector3.new(1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0) }
+	do
+		local along = Vector3.new(-side.Z, 0, side.X)
+		for _, sign in { -1, 1 } do
+			segment += 1
+			local centre = side * PLAZA_HALF + along * (sign * mid)
+			local size = if side.X == 0
+				then Vector3.new(length, WALL_HEIGHT, 2)
+				else Vector3.new(2, WALL_HEIGHT, length)
+			brick(
+				model,
+				"Wall",
+				frame * CFrame.new(centre + Vector3.new(0, 0.4 + WALL_HEIGHT / 2, 0)),
+				size,
+				colors[segment % 2 + 1]
+			)
+			table.insert(reserved, { position = centre, radius = length / 2 })
+		end
+	end
+
+	-- canal: a dark bed under translucent blue "water", bridged at the walkways
+	local width = CANAL_OUTER - CANAL_INNER
+	local centreLine = (CANAL_INNER + CANAL_OUTER) / 2
+	for _, side in
+		{ Vector3.new(0, 0, -1), Vector3.new(1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0) }
+	do
+		local along = Vector3.new(-side.Z, 0, side.X)
+		-- the north/south strips run into the corners, the east/west ones stop at them
+		local reach = if side.X == 0 then CANAL_OUTER else CANAL_INNER
+		local span = reach - OPENING
+		for _, sign in { -1, 1 } do
+			local centre = side * centreLine + along * (sign * (OPENING + span / 2))
+			local size = if side.X == 0 then Vector3.new(span, 0, width) else Vector3.new(width, 0, span)
+			Voxel.block({
+				name = "CanalBed",
+				size = size + Vector3.new(0, 0.1, 0),
+				cframe = frame * CFrame.new(centre + Vector3.new(0, 0.45, 0)),
+				color = Voxel.shade(PALETTE.brightBlue, 0.85),
+				parent = model,
+			})
+			Voxel.block({
+				name = "Water",
+				size = size + Vector3.new(0, 0.3, 0),
+				cframe = frame * CFrame.new(centre + Vector3.new(0, 0.65, 0)),
+				color = PALETTE.brightBlue,
+				transparency = 0.3,
+				castShadow = false,
+				parent = model,
+			})
+		end
+	end
+
+	-- towers on the spokes between the eight portals
+	for index = 1, #Worlds.list do
+		local a = Worlds.list[index].center
+		local b = Worlds.list[(index % #Worlds.list) + 1].center
+		local spokeDir = (Vector3.new(a.X, 0, a.Z).Unit + Vector3.new(b.X, 0, b.Z).Unit).Unit
+		local pos = towerSpot(spokeDir, reserved)
+		if pos then
+			table.insert(reserved, { position = pos, radius = 5 })
+			local tower = Voxel.model("Tower", model)
+			local base = frame * CFrame.new(pos)
+			brick(tower, "Base", base * CFrame.new(0, 0.6, 0), Vector3.new(8, 1.2, 8), PALETTE.darkStoneGrey)
+			brick(
+				tower,
+				"Column",
+				base * CFrame.new(0, 1.2 + 15, 0),
+				Vector3.new(6, 30, 6),
+				PALETTE.brightGreen
+			)
+			brick(
+				tower,
+				"Cap",
+				base * CFrame.new(0, 31.2 + 0.6, 0),
+				Vector3.new(8, 1.2, 8),
+				PALETTE.brightGreen
+			)
+		end
+	end
+end
+
 local function buildHub(folder: Folder, anchors: Anchors, runeRng: Random, nextRune: () -> number)
 	local theme = Worlds.HUB_THEME
 	local frame = CFrame.new(Worlds.HUB_CENTER)
@@ -263,7 +412,6 @@ local function buildHub(folder: Folder, anchors: Anchors, runeRng: Random, nextR
 
 	Island.build({
 		name = "Island",
-		textureId = "hub",
 		frame = frame,
 		radius = radius,
 		theme = theme,
@@ -275,8 +423,8 @@ local function buildHub(folder: Folder, anchors: Anchors, runeRng: Random, nextR
 		table.insert(reserved, { position = p, radius = r })
 	end
 
-	-- central plaza + spawn
-	Island.floor(hub, frame, Vector2.new(34, 34), Color3.fromRGB(200, 196, 186), Color3.fromRGB(255, 220, 80))
+	-- central plaza (a studded grey baseplate) + the classic yellow spawn
+	Island.floor(hub, frame, Vector2.new(PLAZA_HALF * 2, PLAZA_HALF * 2), PALETTE.mediumStoneGrey)
 	reserve(Vector3.zero, 22)
 	local spawnLocation = Instance.new("SpawnLocation")
 	spawnLocation.Name = "HubSpawn"
@@ -285,10 +433,10 @@ local function buildHub(folder: Folder, anchors: Anchors, runeRng: Random, nextR
 	spawnLocation.Anchored = true
 	spawnLocation.Neutral = true
 	spawnLocation.Duration = 0
-	spawnLocation.Color = Color3.fromRGB(255, 220, 80)
-	spawnLocation.Material = Enum.Material.Neon
-	spawnLocation.Transparency = 0.2
-	spawnLocation.TopSurface = Enum.SurfaceType.Smooth
+	spawnLocation.Color = PALETTE.brightYellow
+	spawnLocation.Material = Enum.Material.Plastic
+	Voxel.studs(spawnLocation)
+	spawnStar(spawnLocation)
 	spawnLocation.Parent = hub
 
 	-- central pickaxe statue
@@ -475,6 +623,10 @@ local function buildHub(folder: Folder, anchors: Anchors, runeRng: Random, nextR
 			table.insert(anchors.meteorSpots, (frame * CFrame.new(p)).Position)
 		end
 	end
+
+	-- classic brick dressing, added after runes and meteor spots were placed
+	-- so their positions stay exactly as before
+	classicHub(hub, frame, reserved)
 
 	local decor = Instance.new("Folder")
 	decor.Name = "Decor"

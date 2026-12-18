@@ -1,7 +1,7 @@
 # ⛏️ Pixel Mines: Documento de Design do Jogo (GDD)
 
 > **Gênero:** simulador de mineração + coleção de pets + "caça à palavra"
-> **Estilo:** retrô *pixel-art / voxel*: blocos, texturas 16×16, fonte pixel, chiptune
+> **Estilo:** plástico clássico com studs (mapa) e retrô *pixel-art* (minérios, UI): blocos, fonte pixel, chiptune
 > **Plataformas:** celular (prioridade), PC, console e tablet
 > **Público:** 8–16 anos no núcleo, com progressão exponencial para quem joga por meses
 > **Título sugerido na página:** `⛏️ Pixel Mines 🐾 [THE WORD]`
@@ -251,10 +251,28 @@ Eventos de servidor acontecem a cada 12 minutos:
 
 Detalhes em [ASSETS.md](ASSETS.md).
 
-- Ilhas voxel em degraus, com textura própria em cada face. As cores primárias
-  são saturadas.
-- A iluminação muda por zona: ambiente, horário, névoa, atmosfera, correção de
-  cor e bloom.
+- **Mapa no visual clássico do Roblox (2007-2008):** plástico com studs e cores
+  primárias da paleta BrickColor (`Worlds.PALETTE`):
+  - ilhas em degraus, com topo de baseplate com studs e laterais lisas;
+  - cada ilha mantém a sua cor (Prado verde, Dunas areia, Gelo branco e azul,
+    Magma cinza e vermelho, Cosmos preto e violeta, Cristal violeta, Olimpo
+    branco e areia, Apeiron preto);
+  - os minérios continuam em pixel art.
+- **Hub:**
+  - plaza de baseplate cinza;
+  - muretas baixas verdes e azuis;
+  - canal de água azul com passagens;
+  - 8 torres verdes altas entre os portais;
+  - spawn amarelo com uma estrela preta própria (sem usar o decal original).
+  - As peças novas entram depois das runas e dos meteoros, então nenhuma
+    posição de gameplay mudou.
+- **Iluminação dura de pôr do sol:**
+  - `ShadowMap`, `ClockTime 17.6`, `Brightness 2`;
+  - ambiente cinza 0,5 e reflexos de ambiente desligados;
+  - bloom fraco e sem correção de cor.
+  - O céu é um skybox procedural "sunset" (vermelho e laranja, com nuvens
+    densas), e "night" no Cosmos e no Apeiron. Sem céu enviado, uma
+    `Atmosphere` avermelhada faz o papel.
 - A UI usa Press Start 2P, bordas pixeladas, botões com bisel e números
   animados.
 - Juice:

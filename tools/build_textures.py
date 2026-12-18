@@ -4,12 +4,13 @@
 Reads build/config.json (run `lune run tools/dump_config` first) so every
 colour comes from the game's own configs, and writes:
 
-  assets/textures/top_<zone>.png    grass/sand/snow... overlays (tileable)
-  assets/textures/side_<zone>.png   dirt band strata (tileable)
+  assets/textures/studs.png         classic studs, 2 x 2 per tile (smooth, tileable)
+  assets/textures/inlet.png         the matching inlets for bottom faces
+  assets/textures/spawn_star.png    our own spawn mark (decal)
   assets/textures/ore_<id>.png      48 ore faces, detail grows with rarity
   docs/img/textures.png             contact sheet for review
 
-Textures are drawn at 16x16 (true pixel art) and upscaled with nearest
+Ore textures are drawn at 16x16 (true pixel art) and upscaled with nearest
 neighbour to 256x256 so Roblox's bilinear filtering keeps them crisp. They
 are RGBA overlays: transparent pixels let the part colour (and its per-cell
 shade variation) show through, so one texture works for every shade.
@@ -20,10 +21,12 @@ from __future__ import annotations
 
 import colorsys
 import json
+import math
 import random
 import zlib
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -86,162 +89,84 @@ class Canvas:
         return big
 
 
-# ── top overlays per biome ───────────────────────────────────────────────
+# ── classic brick surfaces ───────────────────────────────────────────────
+# Smooth (not pixelated) overlays drawn 4x larger and downsampled, so the
+# edges are antialiased. Light comes from the top left. Transparent where the
+# plastic is flat, so the part colour shows through.
+
+HI = 1024  # supersampled canvas
+SMOOTH = 256  # exported size: 2 x 2 studs, StudsPerTile = 2 in Voxel.studs
 
 
-def top_grass(c: Canvas, r: random.Random, t: dict) -> None:
-    g = tuple(t["ground"])
-    for _ in range(34):
-        x, y = r.randrange(ART), r.randrange(ART)
-        c.set(x, y, shade(g, 1.25), 200)
-        c.set(x, y + 1, shade(g, 0.78), 170)
-    flowers = [(255, 240, 120), (255, 140, 190), (255, 255, 255), (140, 200, 255)]
-    for _ in range(3):
-        x, y = r.randrange(ART), r.randrange(ART)
-        col = r.choice(flowers)
-        c.set(x, y, col, 255)
-        c.set(x + 1, y, shade(col, 0.8), 230)
+def _disc_mask(size: int, cx: float, cy: float, radius: float):
+    y, x = np.mgrid[0:size, 0:size].astype(np.float32)
+    return np.hypot(x - cx, y - cy) <= radius, x - cx, y - cy
 
 
-def top_sand(c: Canvas, r: random.Random, t: dict) -> None:
-    g = tuple(t["ground"])
-    for _ in range(40):
-        c.set(r.randrange(ART), r.randrange(ART), shade(g, r.choice([0.85, 1.15])), 150)
-    # wind ripples
-    for row in range(2, ART, 5):
-        off = r.randrange(ART)
-        c.line([(off, row), (off + 5, row), (off + 7, row + 1)], shade(g, 0.8), 140)
-    for _ in range(2):
-        x, y = r.randrange(ART), r.randrange(ART)
-        c.set(x, y, (120, 96, 70), 230)  # pebble
+def _export_smooth(rgba, path: Path) -> Image.Image:
+    img = Image.fromarray(np.clip(rgba, 0, 255).astype("uint8"), "RGBA")
+    img = img.resize((SMOOTH, SMOOTH), Image.LANCZOS)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(path, optimize=True)
+    return img
 
 
-def top_snow(c: Canvas, r: random.Random, t: dict) -> None:
-    for _ in range(26):
-        c.set(r.randrange(ART), r.randrange(ART), (255, 255, 255), 210)
-    for _ in range(14):
-        c.set(r.randrange(ART), r.randrange(ART), (180, 210, 240), 150)
-    for _ in range(3):
-        x, y = r.randrange(ART), r.randrange(ART)
-        for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
-            c.set(x + dx, y + dy, (225, 245, 255), 255 if (dx, dy) == (0, 0) else 170)
+def _paint(rgba, mask, color: RGB, alpha) -> None:
+    """Alpha-composite `color` with per-pixel `alpha` (0..255) where mask is set."""
+    a = np.where(mask, alpha, 0).astype(np.float32) / 255.0
+    base_a = rgba[..., 3] / 255.0
+    out_a = a + base_a * (1 - a)
+    for i, ch in enumerate(color):
+        num = ch * a + rgba[..., i] * base_a * (1 - a)
+        rgba[..., i] = np.where(out_a > 0, num / np.maximum(out_a, 1e-6), 0)
+    rgba[..., 3] = out_a * 255
 
 
-def top_basalt(c: Canvas, r: random.Random, t: dict) -> None:
-    g = tuple(t["ground"])
-    glow = (255, 140, 40)
-    for _ in range(30):
-        c.set(r.randrange(ART), r.randrange(ART), shade(g, r.choice([0.7, 1.3])), 160)
-    for _ in range(2):  # glowing cracks that wrap around the tile
-        x, y = r.randrange(ART), r.randrange(ART)
-        pts = [(x, y)]
-        for _ in range(5):
-            x += r.choice([-1, 0, 1, 2])
-            y += r.choice([1, 2])
-            pts.append((x, y))
-        c.line(pts, glow, 255)
-        for px, py in pts[1:-1]:
-            c.set(px + 1, py, (255, 220, 120), 200)
+def stud_overlay(inlet: bool) -> np.ndarray:
+    rgba = np.zeros((HI, HI, 4), np.float32)
+    cell = HI // 2
+    radius = cell * 0.3  # a stud is a bit over half a stud wide
+    for cx in (cell * 0.5, cell * 1.5):
+        for cy in (cell * 0.5, cell * 1.5):
+            disc, dx, dy = _disc_mask(HI, cx, cy, radius)
+            if not inlet:
+                # soft drop shadow towards the bottom right, outside the stud
+                shadow, _, _ = _disc_mask(HI, cx + radius * 0.14, cy + radius * 0.18, radius * 1.04)
+                _paint(rgba, shadow & ~disc, (0, 0, 0), 75)
+            # lighting term along the light direction (top-left = negative x/y)
+            lit = -(dx + dy) / (radius * 1.414)
+            rim = np.hypot(dx, dy) / radius  # 0 centre .. 1 edge
+            edge = np.clip((rim - 0.72) / 0.28, 0, 1)  # bevel ring
+            if inlet:
+                lit = -lit  # a hole: the far wall catches the light
+                _paint(rgba, disc, (0, 0, 0), 60)
+            top = np.clip(lit, 0, 1) * edge * 170
+            low = np.clip(-lit, 0, 1) * edge * 150
+            _paint(rgba, disc, (255, 255, 255), top)
+            _paint(rgba, disc, (0, 0, 0), low)
+            if not inlet:
+                cap = (0.35 + 0.65 * np.clip(lit + 0.3, 0, 1)) * (rim < 0.74) * 38
+                _paint(rgba, disc, (255, 255, 255), cap)
+    return rgba
 
 
-def top_cosmic(c: Canvas, r: random.Random, t: dict) -> None:
-    g = tuple(t["ground"])
-    for _ in range(26):
-        c.set(r.randrange(ART), r.randrange(ART), shade(g, r.choice([0.7, 1.3])), 150)
-    for _ in range(4):
-        x, y = r.randrange(ART), r.randrange(ART)
-        star = r.choice([(255, 255, 255), (255, 220, 255), (170, 230, 255)])
-        c.set(x, y, star, 255)
-        if r.random() < 0.5:
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                c.set(x + dx, y + dy, star, 110)
-
-
-def top_crystal(c: Canvas, r: random.Random, t: dict) -> None:
-    g = tuple(t["ground"])
-    accent = tuple(t["accent"])
-    for _ in range(20):
-        c.set(r.randrange(ART), r.randrange(ART), shade(g, 1.2), 140)
-    for _ in range(3):  # little diamond facets
-        x, y = r.randrange(ART), r.randrange(ART)
-        for dx, dy, f in ((0, -1, 1.5), (-1, 0, 1.1), (1, 0, 0.8), (0, 1, 0.6), (0, 0, 1.25)):
-            c.set(x + dx, y + dy, shade(accent, f), 230)
-
-
-def top_marble(c: Canvas, r: random.Random, t: dict) -> None:
-    g = tuple(t["ground"])
-    vein = mix(g, (150, 140, 170), 0.5)
-    for _ in range(2):
-        x, y = r.randrange(ART), r.randrange(ART)
-        pts = [(x, y)]
-        for _ in range(9):
-            x += r.choice([1, 2])
-            y += r.choice([-1, 0, 1])
-            pts.append((x, y))
-        c.line(pts, vein, 150)
-    for _ in range(10):
-        c.set(r.randrange(ART), r.randrange(ART), (255, 250, 235), 160)
-    # gold flecks: it is Olympus after all
-    for _ in range(2):
-        c.set(r.randrange(ART), r.randrange(ART), (255, 210, 80), 230)
-
-
-def top_glitch(c: Canvas, r: random.Random, t: dict) -> None:
-    accent = tuple(t["accent"])
-    for _ in range(4):  # scanline fragments
-        y = r.randrange(ART)
-        x = r.randrange(ART)
-        length = r.randrange(2, 6)
-        col = r.choice([accent, (255, 255, 255), hue_shift(accent, 0.5)])
-        for i in range(length):
-            c.set(x + i, y, col, 200)
-    for _ in range(12):
-        c.set(r.randrange(ART), r.randrange(ART), (0, 0, 0), 120)
-    # faint void grid
-    for i in range(0, ART, 8):
-        for j in range(ART):
-            c.set(i, j, shade(accent, 0.6), 50)
-            c.set(j, i, shade(accent, 0.6), 50)
-
-
-def top_plaza(c: Canvas, r: random.Random, t: dict) -> None:
-    g = tuple(t["ground"])
-    for _ in range(24):
-        c.set(r.randrange(ART), r.randrange(ART), shade(g, r.choice([0.85, 1.2])), 170)
-    flowers = [(255, 230, 90), (255, 255, 255)]
-    for _ in range(2):
-        c.set(r.randrange(ART), r.randrange(ART), r.choice(flowers), 255)
-
-
-TOP_STYLE = {
-    "hub": top_plaza,
-    "meadow": top_grass,
-    "canyon": top_sand,
-    "frost": top_snow,
-    "magma": top_basalt,
-    "cosmic": top_cosmic,
-    "crystal": top_crystal,
-    "olympus": top_marble,
-    "apeiron": top_glitch,
-}
-
-
-def side_strata(c: Canvas, r: random.Random, t: dict) -> None:
-    side = tuple(t["groundSide"])
-    for y in range(ART):
-        band = 1.0 + 0.12 * ((y // 4) % 2) - 0.06
-        for x in range(ART):
-            if r.random() < 0.55:
-                c.set(x, y, shade(side, band + r.uniform(-0.08, 0.08)), 120)
-    for _ in range(5):  # pebbles with a highlight
-        x, y = r.randrange(ART), r.randrange(ART)
-        stone = mix(side, (150, 150, 155), 0.55)
-        c.set(x, y, stone, 255)
-        c.set(x + 1, y, shade(stone, 0.75), 255)
-        c.set(x, y - 1, shade(stone, 1.25), 220)
-    if r.random() < 0.7:  # a root or a fossil
-        x, y = r.randrange(ART), r.randrange(ART)
-        c.line([(x, y), (x + 2, y + 1), (x + 3, y + 3)], shade(side, 0.6), 200)
+def spawn_star() -> np.ndarray:
+    """Our own spawn mark: a black 10-point star inside a thin ring."""
+    rgba = np.zeros((HI, HI, 4), np.float32)
+    c = HI / 2
+    star = Image.new("L", (HI, HI), 0)
+    draw = ImageDraw.Draw(star)
+    points = []
+    for i in range(20):
+        r = HI * (0.42 if i % 2 == 0 else 0.2)
+        a = -math.pi / 2 + i * math.pi / 10
+        points.append((c + math.cos(a) * r, c + math.sin(a) * r))
+    draw.polygon(points, fill=255)
+    draw.ellipse([c - HI * 0.47, c - HI * 0.47, c + HI * 0.47, c + HI * 0.47], outline=255, width=HI // 40)
+    draw.ellipse([c - HI * 0.07, c - HI * 0.07, c + HI * 0.07, c + HI * 0.07], fill=0)  # hollow centre
+    mask = np.asarray(star) > 0
+    _paint(rgba, mask, (27, 24, 30), 255)
+    return rgba
 
 
 # ── ores ─────────────────────────────────────────────────────────────────
@@ -300,14 +225,10 @@ def main() -> None:
     config = json.loads(CONFIG.read_text())
     previews: list[tuple[str, Image.Image, RGB]] = []
 
-    for world in config["worlds"]:
-        zone, theme = world["id"], world["theme"]
-        top = Canvas()
-        TOP_STYLE.get(zone, top_grass)(top, rng_for("top_" + zone), theme)
-        previews.append((f"top_{zone}", top.export(OUT / f"top_{zone}.png"), tuple(theme["ground"])))
-        side = Canvas()
-        side_strata(side, rng_for("side_" + zone), theme)
-        previews.append((f"side_{zone}", side.export(OUT / f"side_{zone}.png"), tuple(theme["groundSide"])))
+    grey, yellow = (163, 162, 165), (245, 205, 48)
+    previews.append(("studs", _export_smooth(stud_overlay(False), OUT / "studs.png"), grey))
+    previews.append(("inlet", _export_smooth(stud_overlay(True), OUT / "inlet.png"), grey))
+    previews.append(("spawn_star", _export_smooth(spawn_star(), OUT / "spawn_star.png"), yellow))
 
     for ore in config["ores"]:
         canvas = Canvas()

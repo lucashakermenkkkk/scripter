@@ -8,4 +8,5 @@ return table.freeze({
 	textures = {} :: { [string]: string },
 	images = {} :: { [string]: string },
 	sounds = {} :: { [string]: string },
+	skies = {} :: { [string]: string },
 })

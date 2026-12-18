@@ -1,5 +1,5 @@
 --!strict
--- Building blocks for the retro voxel look: studded parts, pixel textures
+-- Building blocks for the classic brick look: studded plastic parts, textures
 -- (when uploaded), welding and small helpers shared by every model factory.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,8 +40,7 @@ function Voxel.block(props: BlockProps): Part
 		part.Shape = props.shape
 	end
 	if props.studs then
-		part.TopSurface = Enum.SurfaceType.Studs
-		part.BottomSurface = Enum.SurfaceType.Inlet
+		Voxel.studs(part)
 	else
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.BottomSurface = Enum.SurfaceType.Smooth
@@ -51,6 +50,38 @@ function Voxel.block(props: BlockProps): Part
 	end
 	part.Parent = props.parent
 	return part
+end
+
+local STUDS_PER_TILE = 2 -- studs.png / inlet.png hold a 2 x 2 grid of studs
+
+local function faceTexture(part: BasePart, name: string, id: string, face: Enum.NormalId)
+	local texture = Instance.new("Texture")
+	texture.Name = name
+	texture.Texture = id
+	texture.Face = face
+	texture.StudsPerTileU = STUDS_PER_TILE
+	texture.StudsPerTileV = STUDS_PER_TILE
+	texture.Parent = part
+end
+
+-- Classic studs on top and inlets underneath. Roblox recommends textures for
+-- studs (SurfaceType.Studs/Inlet is legacy), so the uploaded overlays win;
+-- until tools/upload_assets.py fills AssetIds.textures.studs the legacy
+-- surfaces stand in.
+function Voxel.studs(part: BasePart)
+	local studs = AssetIds.textures.studs
+	if studs and studs ~= "" then
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		faceTexture(part, "Studs", studs, Enum.NormalId.Top)
+		local inlet = AssetIds.textures.inlet
+		if inlet and inlet ~= "" then
+			faceTexture(part, "Inlet", inlet, Enum.NormalId.Bottom)
+		end
+	else
+		part.TopSurface = Enum.SurfaceType.Studs
+		part.BottomSurface = Enum.SurfaceType.Inlet
+	end
 end
 
 local ALL_FACES = {

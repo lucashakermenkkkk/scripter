@@ -1,7 +1,8 @@
 --!strict
--- Stepped voxel island: a disc of 20-stud cells. Each cell is a grass slab on
--- top of a column whose depth grows towards the centre, so the underside reads
--- as an inverted pixel mountain. Edge cells get a visible dirt band.
+-- Stepped brick island: a disc of 20-stud cells. Each cell is a studded
+-- plastic slab (a classic baseplate) on top of a column whose depth grows
+-- towards the centre, so the underside reads as an inverted mountain. Edge
+-- cells get a visible band in the side colour. Sides are smooth plastic.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,16 +17,12 @@ local DIRT = 6
 
 export type Params = {
 	name: string,
-	textureId: string, -- "meadow", "hub"...
 	frame: CFrame, -- top-surface centre; local -Z faces the hub
 	radius: number,
 	theme: Worlds.WorldTheme,
 	seed: number,
 	parent: Instance,
 }
-
-local SIDE_FACES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
-local TOP_FACE = { Enum.NormalId.Top }
 
 -- The core of every island (the playable layout) is always solid; noise only
 -- nibbles the rim so silhouettes differ between islands.
@@ -57,8 +54,6 @@ function Island.build(params: Params): Model
 		end
 	end
 
-	local topKey = "top_" .. params.textureId
-	local sideKey = "side_" .. params.textureId
 	for i = -half, half do
 		for j = -half, half do
 			if not solid[key(i, j)] then
@@ -77,26 +72,24 @@ function Island.build(params: Params): Model
 				+ math.noise(x * 0.09, z * 0.09, params.seed * 0.31) * 14
 			depth = math.max(6, math.floor(depth / 2) * 2)
 
-			local top = Voxel.block({
+			Voxel.block({
 				name = "Grass",
 				size = Vector3.new(CELL, TOP, CELL),
 				cframe = params.frame * CFrame.new(x, -TOP / 2, z),
-				color = Voxel.shade(theme.ground, rng:NextNumber(0.95, 1.05)),
+				color = theme.ground,
 				studs = true,
 				parent = model,
 			})
-			Voxel.texture(top, topKey, 8, TOP_FACE)
 
 			local columnTop = -TOP
 			if edge then
-				local dirt = Voxel.block({
+				Voxel.block({
 					name = "Dirt",
 					size = Vector3.new(CELL, DIRT, CELL),
 					cframe = params.frame * CFrame.new(x, -TOP - DIRT / 2, z),
-					color = Voxel.shade(theme.groundSide, rng:NextNumber(0.95, 1.05)),
+					color = theme.groundSide,
 					parent = model,
 				})
-				Voxel.texture(dirt, sideKey, 8, SIDE_FACES)
 				columnTop = -TOP - DIRT
 			end
 			local columnHeight = depth - (if edge then DIRT else 0)

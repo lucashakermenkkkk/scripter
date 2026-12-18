@@ -6,6 +6,7 @@ into src/shared/AssetIds.luau.
   assets/images/*.png    -> Decal  -> AssetIds.images[<name>]
   assets/audio/*.ogg     -> Audio  -> AssetIds.sounds[<name>]
   assets/models/*.fbx    -> Model  -> AssetIds.models[<name>]   (Blender meshes)
+  assets/skies/*.png     -> Decal  -> AssetIds.skies[<sky>_<Face>]
 
 Configuration lives in tools/.env (gitignored, never committed):
 
@@ -51,6 +52,7 @@ GROUPS = {
     "images": ("assets/images", ".png", "Decal"),
     "sounds": ("assets/audio", ".ogg", "Audio"),
     "models": ("assets/models", ".fbx", "Model"),
+    "skies": ("assets/skies", ".png", "Decal"),
 }
 CONTENT_TYPES = {".fbx": "model/fbx", ".ogg": "audio/ogg", ".png": "image/png"}
 

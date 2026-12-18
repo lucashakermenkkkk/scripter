@@ -1,6 +1,6 @@
 --!strict
--- Local presentation of the world: per-zone lighting, fog and colour grade,
--- the big zone title when you arrive, decor animations (Spin / Bob /
+-- Local presentation of the world: per-zone classic lighting (sunset or night
+-- skybox, hard plastic light), the big zone title when you arrive, decor animations (Spin / Bob /
 -- SpinRing tags) and routing of ProximityPrompts to menus.
 
 local CollectionService = game:GetService("CollectionService")
@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local AssetIds = require(Shared.AssetIds)
 local Net = require(Shared.Net)
 local Signal = require(Shared.Util.Signal)
 local Worlds = require(Shared.Config.Worlds)
@@ -29,9 +30,12 @@ WorldController.zone = Worlds.HUB_ID
 
 local ANIMATE_DISTANCE = 260
 
+local SKY_FACES = { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" }
+local SKY_HAZE = 0.06 -- light haze kept over an uploaded skybox
+
 local atmosphere: Atmosphere
-local grade: ColorCorrectionEffect
 local bloom: BloomEffect
+local sky: Sky? = nil
 local titleGui: ScreenGui
 
 type Spinner = { part: BasePart, base: CFrame, speed: number }
@@ -52,12 +56,50 @@ local function zoneName(zone: string): string
 	return if world then world.name else "Pixel Hub"
 end
 
+-- Every face of the zone's skybox, or nil until tools/upload_assets.py has
+-- sent assets/skies (then the reddish Atmosphere alone paints the sunset).
+local function skyFaces(theme: Worlds.WorldTheme): { [string]: string }?
+	local faces = {}
+	for _, face in SKY_FACES do
+		local id = AssetIds.skies[`{theme.skybox}_{face}`]
+		if not id or id == "" then
+			return nil
+		end
+		faces[face] = id
+	end
+	return faces
+end
+
+local function hazeFor(theme: Worlds.WorldTheme): number
+	return if skyFaces(theme) then SKY_HAZE else theme.atmosphereDensity
+end
+
+local function applySky(theme: Worlds.WorldTheme)
+	local faces = skyFaces(theme)
+	if not faces then
+		if sky then
+			sky:Destroy()
+			sky = nil
+		end
+		return
+	end
+	local current = sky or Instance.new("Sky")
+	current.Name = "ClassicSky"
+	for face, id in faces do
+		(current :: any)["Skybox" .. face] = id
+	end
+	current.StarCount = if theme.skybox == "night" then 3000 else 0
+	current.Parent = Lighting
+	sky = current
+end
+
 local function applyLighting(zone: string, instant: boolean?)
 	local theme = themeFor(zone)
 	local info = TweenInfo.new(if instant then 0 else 1.6, Enum.EasingStyle.Sine)
+	applySky(theme)
 	TweenService:Create(Lighting, info, {
 		Ambient = theme.ambient,
-		OutdoorAmbient = theme.ambient:Lerp(Color3.new(1, 1, 1), 0.25),
+		OutdoorAmbient = theme.ambient,
 		ClockTime = theme.clockTime,
 		FogColor = theme.fog,
 		FogEnd = theme.fogEnd,
@@ -66,10 +108,7 @@ local function applyLighting(zone: string, instant: boolean?)
 	TweenService:Create(atmosphere, info, {
 		Color = theme.fog,
 		Decay = theme.sky,
-		Density = theme.atmosphereDensity,
-	}):Play()
-	TweenService:Create(grade, info, {
-		TintColor = Color3.new(1, 1, 1):Lerp(theme.accent, 0.06),
+		Density = hazeFor(theme),
 	}):Play()
 end
 
@@ -235,16 +274,12 @@ function WorldController.init()
 	atmosphere.Glare = 0
 	atmosphere.Haze = 1.2
 	atmosphere.Parent = Lighting
-	grade = Instance.new("ColorCorrectionEffect")
-	grade.Name = "RetroGrade"
-	grade.Saturation = 0.18
-	grade.Contrast = 0.08
-	grade.Parent = Lighting
+	-- classic look: no colour grade, only a faint bloom on neon bits
 	bloom = Instance.new("BloomEffect")
-	bloom.Name = "RetroBloom"
-	bloom.Intensity = 0.6
-	bloom.Size = 18
-	bloom.Threshold = 1.6
+	bloom.Name = "ClassicBloom"
+	bloom.Intensity = 0.15
+	bloom.Size = 12
+	bloom.Threshold = 2.5
 	bloom.Parent = Lighting
 
 	titleGui = Kit.new("ScreenGui", {
@@ -269,7 +304,7 @@ function WorldController.start()
 		local profile = State.profile
 		local low = profile ~= nil and profile.settings.lowGraphics
 		bloom.Enabled = not low
-		atmosphere.Density = if low then 0 else themeFor(WorldController.zone).atmosphereDensity
+		atmosphere.Density = if low then 0 else hazeFor(themeFor(WorldController.zone))
 		Lighting.GlobalShadows = not low
 	end)
 end

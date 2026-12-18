@@ -1,7 +1,7 @@
 # ⛏️ Pixel Mines 🐾
 
-Simulador de mineração com coleção de pets, em estilo **retrô voxel** para
-Roblox. Você minera ilhas pixeladas, choca ovos e evolui pets. Depois, com as
+Simulador de mineração com coleção de pets, em estilo **clássico de plástico com studs** para
+Roblox. Você minera ilhas de blocos, choca ovos e evolui pets. Depois, com as
 letras que encontra, tenta forjar a palavra de 46 letras:
 **pneumoultramicroscopicossilicovulcanoconiótico**.
 
@@ -95,8 +95,8 @@ src/
     Controllers/ HUD, mineração, pets, mundo, efeitos, áudio, tutorial, notificações
     UI/          kit retrô, janelas, ícones, revelação de ovos, 13 telas
 tests/      Lune: specs + engine que simula o Roblox
-tools/      geradores de assets (texturas, ícones, áudio, arte) e upload Open Cloud
-assets/     arquivos gerados (66 texturas, 20 ícones, 28 áudios, ícone e thumbnails)
+tools/      geradores de assets (texturas, céus, ícones, áudio, arte) e upload Open Cloud
+assets/     arquivos gerados (51 texturas, 12 faces de céu, 20 ícones, 28 áudios, ícone e thumbnails)
 docs/       design, monetização, segredos, assets e lançamento
 ```
 

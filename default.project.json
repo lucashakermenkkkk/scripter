@@ -39,11 +39,13 @@
     "Lighting": {
       "$properties": {
         "Technology": "ShadowMap",
-        "Brightness": 2.5,
+        "Brightness": 2,
         "GlobalShadows": true,
-        "ClockTime": 14.5,
-        "Ambient": [0.35, 0.35, 0.4],
-        "OutdoorAmbient": [0.55, 0.55, 0.6]
+        "ClockTime": 17.6,
+        "EnvironmentDiffuseScale": 0,
+        "EnvironmentSpecularScale": 0,
+        "Ambient": [0.5, 0.5, 0.5],
+        "OutdoorAmbient": [0.5, 0.5, 0.5]
       }
     },
     "SoundService": {

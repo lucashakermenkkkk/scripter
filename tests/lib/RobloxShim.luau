@@ -344,6 +344,18 @@ function Shim.preload(path: string, value: any)
 	cache[path] = value
 end
 
+-- Run `fn` against a fresh module cache seeded with `preloads` (e.g. a fake
+-- AssetIds with every id filled), then restore the shared cache.
+function Shim.isolated(preloads: { [string]: any }, fn: () -> ())
+	local saved = cache
+	cache = table.clone(preloads)
+	local ok, err = pcall(fn)
+	cache = saved
+	if not ok then
+		error(err, 0)
+	end
+end
+
 function Shim.node(path: string)
 	return makeNode(path)
 end

@@ -75,6 +75,62 @@ return function(t, Shim)
 		expect(counts.EggStand).toBe(#Eggs.list)
 		expect(counts.Forge).toBe(1)
 		print(`    map: {parts} parts`)
+
+		-- classic hub dressing, with nothing uploaded yet: legacy studs and a
+		-- part-built spawn star
+		local hub = parent:FindFirstChild("World"):FindFirstChild("hub")
+		local classic = hub:FindFirstChild("Classic")
+		local towers, walls = 0, 0
+		for _, child in classic:GetChildren() do
+			if child.Name == "Tower" then
+				towers += 1
+			elseif child.Name == "Wall" then
+				walls += 1
+			end
+		end
+		expect(towers).toBe(#Worlds.list)
+		expect(walls).toBe(8)
+		local spawn = hub:FindFirstChild("HubSpawn")
+		expect(spawn.Material).toBe(roblox.Enum.Material.Plastic)
+		expect(spawn.TopSurface).toBe(roblox.Enum.SurfaceType.Studs)
+		expect(#spawn:GetChildren()).toBe(2) -- the two squares of the fallback star
+	end)
+
+	it("uses the uploaded stud textures and spawn decal when they exist", function()
+		local id = "rbxassetid://46"
+		local skies = {}
+		for _, sky in { "sunset", "night" } do
+			for _, face in { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" } do
+				skies[`{sky}_{face}`] = id
+			end
+		end
+		local fakeIds = {
+			textures = { studs = id, inlet = id, spawn_star = id },
+			images = {},
+			sounds = {},
+			skies = skies,
+		}
+		Shim.isolated({ ["src/shared/AssetIds.luau"] = fakeIds }, function()
+			local WorldBuilder = Shim.require("src/server/World/WorldBuilder.luau")
+			local parent = roblox.Instance.new("Folder")
+			WorldBuilder.build(parent)
+			local legacy, textured = 0, 0
+			for _, d in parent:GetDescendants() do
+				if d:IsA("BasePart") and d.TopSurface == roblox.Enum.SurfaceType.Studs then
+					legacy += 1
+				elseif d:IsA("Texture") and d.Name == "Studs" then
+					expect(d.Face).toBe(roblox.Enum.NormalId.Top)
+					expect(d.StudsPerTileU).toBe(2)
+					textured += 1
+				end
+			end
+			expect(legacy).toBe(0)
+			expect(textured).toBeGreaterThan(1000)
+			local spawn = parent:FindFirstChild("World"):FindFirstChild("hub"):FindFirstChild("HubSpawn")
+			local decal = spawn:FindFirstChild("SpawnStar")
+			expect(decal.ClassName).toBe("Decal")
+			expect(decal.Texture).toBe(id)
+		end)
 	end)
 
 	it("builds every pet in every tier, including the unique pet", function()
