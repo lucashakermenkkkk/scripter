@@ -29,6 +29,8 @@ export type EventName =
 	| "UsePotion"
 	| "SetSetting"
 	| "SetAutoMine"
+	| "UpgradeSkill"
+	| "RespecSkills"
 	| "AdminCommand"
 	-- server -> client
 	| "Data"
@@ -40,7 +42,7 @@ export type EventName =
 	| "Announce"
 	| "Effect"
 
-export type FunctionName = "HatchEgg" | "RedeemCode" | "IsAdmin"
+export type FunctionName = "HatchEgg" | "RedeemCode" | "IsAdmin" | "Inscribe"
 
 local EVENTS: { EventName } = {
 	"MineHit",
@@ -65,6 +67,8 @@ local EVENTS: { EventName } = {
 	"UsePotion",
 	"SetSetting",
 	"SetAutoMine",
+	"UpgradeSkill",
+	"RespecSkills",
 	"AdminCommand",
 	"Data",
 	"Stats",
@@ -76,7 +80,7 @@ local EVENTS: { EventName } = {
 	"Effect",
 }
 
-local FUNCTIONS: { FunctionName } = { "HatchEgg", "RedeemCode", "IsAdmin" }
+local FUNCTIONS: { FunctionName } = { "HatchEgg", "RedeemCode", "IsAdmin", "Inscribe" }
 
 local FOLDER_NAME = "Remotes"
 
