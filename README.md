@@ -46,7 +46,7 @@ memória e avisa no Output.
 ```bash
 stylua --check src tests   # formatação
 selene src                 # lint (padrão Roblox)
-lune run tests/run         # 95 testes: lógica pura, servidor e cliente simulados, z-fighting, malhas
+lune run tests/run         # 96 testes: lógica pura, servidor e cliente simulados, z-fighting, malhas
 ```
 
 A suíte do Lune sobe **o jogo inteiro sem o Studio**:

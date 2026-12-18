@@ -315,14 +315,17 @@ local function classicHub(hub: Instance, frame: CFrame, reserved: Reserved)
 	local model = Voxel.model("Classic", hub)
 	local colors = { PALETTE.brightGreen, PALETTE.brightBlue }
 
-	-- walls: two segments per side, leaving a walkway in the middle
-	local length = PLAZA_HALF + 1 - OPENING
-	local mid = OPENING + length / 2
+	-- walls: two segments per side, leaving a walkway in the middle. The
+	-- north/south walls own the corners; east/west stop at their inner face so
+	-- no two walls overlap (that would z-fight).
 	local segment = 0
 	for _, side in
 		{ Vector3.new(0, 0, -1), Vector3.new(1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0) }
 	do
 		local along = Vector3.new(-side.Z, 0, side.X)
+		local reach = if side.X == 0 then PLAZA_HALF + 1 else PLAZA_HALF - 1
+		local length = reach - OPENING
+		local mid = OPENING + length / 2
 		for _, sign in { -1, 1 } do
 			segment += 1
 			local centre = side * PLAZA_HALF + along * (sign * mid)

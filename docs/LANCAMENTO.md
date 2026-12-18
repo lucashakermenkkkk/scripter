@@ -109,7 +109,7 @@ Roblox (`tests/lib/Engine.luau`):
   botões, chocam ovos, forjam, fazem rebirth e saem;
 - qualquer erro em thread ou handler é registrado e reprova o teste.
 
-Resultado atual: **88 testes passando**, 0 avisos do Selene e build do Rojo OK.
+Resultado atual: **96 testes passando**, 0 de z-fighting, 0 avisos do Selene e build do Rojo OK.
 
 ### Ferramentas e sites usados
 
