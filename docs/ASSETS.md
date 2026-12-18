@@ -101,6 +101,10 @@ Os scripts são determinísticos: rodar de novo produz os mesmos arquivos.
    python3 tools/upload_assets.py             # envia e gera src/shared/AssetIds.luau
    ```
 
+   No Windows, use `python` (ou `py`) no lugar de `python3`: o `python3`
+   costuma abrir o atalho da Microsoft Store. O `.env` pode ser salvo em
+   UTF-8, UTF-8 com BOM ou UTF-16 (o padrão do `>` no PowerShell 5.1).
+
 O script sobe PNGs como `Decal` e OGGs como `Audio`. Depois, ele:
 
 - acompanha cada *Operation* até ela terminar;

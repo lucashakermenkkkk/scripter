@@ -55,10 +55,20 @@ GROUPS = {
 CONTENT_TYPES = {".fbx": "model/fbx", ".ogg": "audio/ogg", ".png": "image/png"}
 
 
+def read_env_text(path: Path) -> str:
+    # Editors and shells on Windows often save with a BOM: PowerShell 5.1
+    # writes UTF-16 with `>` and UTF-8 with a BOM with `-Encoding utf8`.
+    # Without this, the first key name is garbled and the API key is "missing".
+    raw = path.read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16")
+    return raw.decode("utf-8-sig")
+
+
 def load_env() -> dict[str, str]:
     env = dict(os.environ)
     if ENV_FILE.exists():
-        for line in ENV_FILE.read_text().splitlines():
+        for line in read_env_text(ENV_FILE).splitlines():
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 key, value = line.split("=", 1)
@@ -173,7 +183,7 @@ def write_luau(ids: dict[str, dict[str, int]]) -> None:
             lines.append(f'\t\t["{name}"] = "rbxassetid://{entries[name]}",')
         lines.append("\t} :: { [string]: string },")
     lines += ["})", ""]
-    OUT_FILE.write_text("\n".join(lines))
+    OUT_FILE.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
 def main() -> None:
@@ -183,7 +193,7 @@ def main() -> None:
     args = parser.parse_args()
 
     env = load_env()
-    cache: dict = json.loads(CACHE_FILE.read_text()) if CACHE_FILE.exists() else {}
+    cache: dict = json.loads(CACHE_FILE.read_text(encoding="utf-8")) if CACHE_FILE.exists() else {}
     todo: list[tuple[str, Path, str, str]] = []
     for group, (folder, ext, asset_type) in GROUPS.items():
         if args.only and group != args.only:
@@ -210,7 +220,7 @@ def main() -> None:
         if asset_type == "Decal":
             asset_id = decal_image_id(asset_id, env["ROBLOX_API_KEY"])
         cache.setdefault(group, {})[path.stem] = {"sha": digest, "id": asset_id}
-        CACHE_FILE.write_text(json.dumps(cache, indent=1, sort_keys=True))  # save progress as we go
+        CACHE_FILE.write_text(json.dumps(cache, indent=1, sort_keys=True), encoding="utf-8")  # save progress as we go
 
     ids = {group: {name: entry["id"] for name, entry in entries.items()} for group, entries in cache.items()}
     write_luau(ids)

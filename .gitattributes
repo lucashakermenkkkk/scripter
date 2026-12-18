@@ -1,0 +1,10 @@
+# Keep LF in the working tree on every OS: stylua.toml requires Unix line
+# endings, and Windows checkouts with core.autocrlf=true would otherwise get
+# CRLF and fail `stylua --check`.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ogg binary
+*.rbxm binary
+*.rbxl binary
