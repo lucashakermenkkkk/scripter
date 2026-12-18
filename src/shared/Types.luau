@@ -50,7 +50,7 @@ export type Profile = {
 	boosts: { [string]: number }, -- potion id -> unix expiry
 	quests: { day: number, list: { QuestState } },
 	tutorial: number,
-	daily: { lastDay: number, streak: number },
+	daily: { lastDay: number, streak: number, vipDay: number },
 	codes: { [string]: boolean },
 	petIndex: { [string]: boolean },
 	oreIndex: { [string]: boolean },

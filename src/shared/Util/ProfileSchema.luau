@@ -32,7 +32,7 @@ function ProfileSchema.default(now: number): Profile
 		boosts = {},
 		quests = { day = -1, list = {} },
 		tutorial = 1,
-		daily = { lastDay = -1, streak = 0 },
+		daily = { lastDay = -1, streak = 0, vipDay = -1 },
 		codes = {},
 		petIndex = {},
 		oreIndex = {},

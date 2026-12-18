@@ -93,4 +93,56 @@ function OreModels.build(ore: Ores.Ore, origin: Vector3, rng: Random): Model
 	return model
 end
 
+-- Meteor Shower rock: charred voxel boulder with glowing cracks and fire.
+function OreModels.meteor(origin: Vector3, rng: Random): Model
+	local model = Voxel.model("Meteor")
+	local size = 7
+	local center = CFrame.new(origin + Vector3.new(0, size / 2 - 0.6, 0))
+		* CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+	local main = Voxel.block({
+		name = "Main",
+		size = Vector3.new(size, size * 0.85, size),
+		cframe = center,
+		color = Color3.fromRGB(46, 36, 40),
+		studs = true,
+		parent = model,
+	})
+	model.PrimaryPart = main
+	local lava = Color3.fromRGB(255, 110, 30)
+	for i = 1, 6 do
+		local face = FACES[((i - 1) % #FACES) + 1]
+		local w = rng:NextNumber(1.2, 2.6)
+		local offset = face * (size / 2 + 0.05)
+			+ Vector3.new(
+				if face.X == 0 then rng:NextNumber(-2, 2) else 0,
+				if face.Y == 0 then rng:NextNumber(-1.5, 1.5) else 0,
+				if face.Z == 0 then rng:NextNumber(-2, 2) else 0
+			)
+		local crack = Voxel.block({
+			name = "Crack",
+			size = Vector3.new(
+				if face.X ~= 0 then 0.2 else w,
+				if face.Y ~= 0 then 0.2 else 0.5,
+				if face.Z ~= 0 then 0.2 else w
+			),
+			cframe = center * CFrame.new(offset),
+			color = lava,
+			material = Enum.Material.Neon,
+			canCollide = false,
+			castShadow = false,
+			parent = model,
+		})
+		crack.CanQuery = false
+	end
+	local fire = Instance.new("Fire")
+	fire.Size = 6
+	fire.Heat = 8
+	fire.Color = lava
+	fire.SecondaryColor = Color3.fromRGB(255, 220, 90)
+	fire.Parent = main
+	Voxel.light(main, lava, 18, 2)
+	model:SetAttribute("OreId", "meteor")
+	return model
+end
+
 return OreModels

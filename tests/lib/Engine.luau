@@ -1,0 +1,512 @@
+--!nocheck
+-- A tiny fake Roblox engine for headless server integration tests.
+--
+-- Real Lune Instances (property names validated against the reflection
+-- database) are combined with implemented events/methods (PlayerAdded,
+-- Heartbeat, Touched, Triggered, OnServerEvent, FireClient...) and in-memory
+-- services (DataStores that enforce serializability, Marketplace, Policy,
+-- Messaging, Analytics). The real server bootstrap (src/server/init.server)
+-- runs on top, so whole play sessions can be scripted and asserted.
+
+local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
+local task = require("@lune/task")
+
+local Engine = {}
+
+-- ── Signals ──────────────────────────────────────────────────────────────
+
+local function newSignal()
+	local handlers = {}
+	local signal = {}
+	function signal:Connect(fn)
+		local connection = { Connected = true }
+		function connection:Disconnect()
+			self.Connected = false
+			handlers[connection] = nil
+		end
+		handlers[connection] = fn
+		return connection
+	end
+	function signal:Once(fn)
+		local connection
+		connection = signal:Connect(function(...)
+			connection:Disconnect()
+			fn(...)
+		end)
+		return connection
+	end
+	function signal:Fire(...)
+		local list = {}
+		for connection, fn in handlers do
+			table.insert(list, fn)
+		end
+		for _, fn in list do
+			task.spawn(fn, ...)
+		end
+	end
+	function signal:Wait()
+		local thread = coroutine.running()
+		signal:Once(function(...)
+			task.spawn(thread, ...)
+		end)
+		return coroutine.yield()
+	end
+	return signal
+end
+Engine.newSignal = newSignal
+
+-- strong keys: Lune may recreate the userdata wrapper after GC, which would
+-- silently drop handlers on a weak table
+local instanceSignals = {}
+local function eventProperty(className: string, eventName: string)
+	roblox.implementProperty(className, eventName, function(instance)
+		local bag = instanceSignals[instance]
+		if not bag then
+			bag = {}
+			instanceSignals[instance] = bag
+		end
+		local signal = bag[eventName]
+		if not signal then
+			signal = newSignal()
+			bag[eventName] = signal
+		end
+		return signal
+	end)
+end
+
+for _, spec in
+	{
+		{ "Players", { "PlayerAdded", "PlayerRemoving", "PlayerMembershipChanged" } },
+		{ "Player", { "CharacterAdded", "CharacterRemoving" } },
+		{ "RunService", { "Heartbeat", "Stepped", "RenderStepped" } },
+		{ "Part", { "Touched", "TouchEnded" } },
+		{ "SpawnLocation", { "Touched", "TouchEnded" } },
+		{ "ProximityPrompt", { "Triggered", "PromptShown", "PromptHidden" } },
+		{ "RemoteEvent", { "OnServerEvent", "OnClientEvent" } },
+		{ "Humanoid", { "Died" } },
+	}
+do
+	for _, eventName in spec[2] do
+		eventProperty(spec[1], eventName)
+	end
+end
+
+local invokeHandlers = {}
+roblox.implementProperty("RemoteFunction", "OnServerInvoke", function(remote)
+	return invokeHandlers[remote]
+end, function(remote, fn)
+	invokeHandlers[remote] = fn
+end)
+
+-- ── Methods ──────────────────────────────────────────────────────────────
+
+Engine.clientLog = {} -- { { player = Player?, name = string, args = {...} } }
+Engine.kicks = {}
+Engine.warnings = {}
+Engine.studio = true
+
+local function players()
+	return Engine.dataModel:GetService("Players")
+end
+
+roblox.implementMethod("Players", "GetPlayers", function(service)
+	local list = {}
+	for _, child in service:GetChildren() do
+		if child:IsA("Player") then
+			table.insert(list, child)
+		end
+	end
+	return list
+end)
+roblox.implementMethod("Players", "GetPlayerFromCharacter", function(service, character)
+	for _, child in service:GetChildren() do
+		if child:IsA("Player") and child.Character == character then
+			return child
+		end
+	end
+	return nil
+end)
+roblox.implementMethod("Players", "GetPlayerByUserId", function(service, userId)
+	for _, child in service:GetChildren() do
+		if child:IsA("Player") and child.UserId == userId then
+			return child
+		end
+	end
+	return nil
+end)
+roblox.implementMethod("Players", "GetNameFromUserIdAsync", function(_, userId)
+	return "User" .. tostring(userId)
+end)
+roblox.implementMethod("Player", "Kick", function(player, message)
+	table.insert(Engine.kicks, { player = player, message = message })
+end)
+roblox.implementMethod("Player", "IsInGroup", function()
+	return false
+end)
+roblox.implementMethod("RunService", "IsStudio", function()
+	return Engine.studio
+end)
+roblox.implementMethod("RunService", "IsServer", function()
+	return true
+end)
+roblox.implementMethod("RunService", "IsClient", function()
+	return false
+end)
+roblox.implementMethod("RemoteEvent", "FireClient", function(remote, player, ...)
+	table.insert(Engine.clientLog, { player = player, name = remote.Name, args = table.pack(...) })
+end)
+roblox.implementMethod("RemoteEvent", "FireAllClients", function(remote, ...)
+	table.insert(Engine.clientLog, { player = nil, name = remote.Name, args = table.pack(...) })
+end)
+for _, className in
+	{ "Model", "Folder", "Player", "Part", "Workspace", "Players", "SurfaceGui", "BillboardGui" }
+do
+	roblox.implementMethod(className, "WaitForChild", function(instance, name, timeout)
+		local deadline = os.clock() + (timeout or 5)
+		repeat
+			local child = instance:FindFirstChild(name)
+			if child then
+				return child
+			end
+			task.wait(0.05)
+		until os.clock() > deadline
+		return nil
+	end)
+end
+
+-- ── In-memory services ───────────────────────────────────────────────────
+
+-- DataStores only accept JSON-like data: arrays or string-keyed dictionaries,
+-- finite numbers, strings, booleans. Anything else is a real-world bug.
+local function assertStorable(value, path: string)
+	local kind = type(value)
+	if kind == "number" then
+		assert(value == value and value ~= math.huge and value ~= -math.huge, `non-finite number at {path}`)
+	elseif kind == "table" then
+		local n = #value
+		local count = 0
+		for key, item in value do
+			count += 1
+			if n > 0 then
+				assert(type(key) == "number", `mixed table at {path}`)
+			else
+				assert(type(key) == "string", `non-string key {tostring(key)} at {path}`)
+			end
+			assertStorable(item, `{path}.{tostring(key)}`)
+		end
+		assert(n == 0 or count == n, `sparse array at {path}`)
+	elseif kind ~= "string" and kind ~= "boolean" and kind ~= "nil" then
+		error(`unstorable {typeof(value)} at {path}`)
+	end
+end
+
+local function deepCopy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for k, v in value do
+		copy[k] = deepCopy(v)
+	end
+	return copy
+end
+
+local function newStore(name: string)
+	local data = {}
+	local store = { name = name, data = data, failing = false }
+	local function check()
+		if store.failing then
+			error("DataStore request failed (simulated)")
+		end
+	end
+	function store:GetAsync(key)
+		check()
+		return deepCopy(data[key])
+	end
+	function store:SetAsync(key, value)
+		check()
+		assertStorable(value, name .. "/" .. key)
+		data[key] = deepCopy(value)
+	end
+	function store:UpdateAsync(key, transform)
+		check()
+		local result = transform(deepCopy(data[key]))
+		if result ~= nil then
+			assertStorable(result, name .. "/" .. key)
+			data[key] = deepCopy(result)
+		end
+		return result
+	end
+	function store:RemoveAsync(key)
+		check()
+		local old = data[key]
+		data[key] = nil
+		return old
+	end
+	function store:GetSortedAsync(ascending, pageSize)
+		check()
+		local entries = {}
+		for key, value in data do
+			table.insert(entries, { key = key, value = value })
+		end
+		table.sort(entries, function(a, b)
+			if ascending then
+				return a.value < b.value
+			end
+			return a.value > b.value
+		end)
+		local page = {}
+		for i = 1, math.min(pageSize, #entries) do
+			page[i] = entries[i]
+		end
+		return {
+			IsFinished = true,
+			GetCurrentPage = function()
+				return page
+			end,
+			AdvanceToNextPageAsync = function() end,
+		}
+	end
+	return store
+end
+
+Engine.stores = {}
+local function storeFor(name: string)
+	local store = Engine.stores[name]
+	if not store then
+		store = newStore(name)
+		Engine.stores[name] = store
+	end
+	return store
+end
+
+local DataStoreService = {}
+function DataStoreService:GetDataStore(name)
+	return storeFor(name)
+end
+function DataStoreService:GetOrderedDataStore(name)
+	return storeFor("ordered:" .. name)
+end
+
+local MarketplaceService = {
+	ProcessReceipt = nil,
+	PromptGamePassPurchaseFinished = newSignal(),
+}
+function MarketplaceService:UserOwnsGamePassAsync()
+	return false
+end
+
+local PolicyService = {}
+function PolicyService:GetPolicyInfoForPlayerAsync()
+	return { ArePaidRandomItemsRestricted = Engine.paidRandomRestricted == true }
+end
+
+local AnalyticsService = setmetatable({}, {
+	__index = function()
+		return function() end
+	end,
+})
+
+Engine.published = {}
+local subscriptions = {}
+local MessagingService = {}
+function MessagingService:PublishAsync(topic, data)
+	table.insert(Engine.published, { topic = topic, data = data })
+end
+function MessagingService:SubscribeAsync(topic, callback)
+	subscriptions[topic] = subscriptions[topic] or {}
+	table.insert(subscriptions[topic], callback)
+end
+function Engine.deliver(topic, data)
+	for _, callback in subscriptions[topic] or {} do
+		task.spawn(callback, { Data = data, Sent = os.time() })
+	end
+end
+
+local HttpService = {}
+function HttpService:JSONEncode(value)
+	return serde.encode("json", value)
+end
+function HttpService:JSONDecode(text)
+	return serde.decode("json", text)
+end
+function HttpService:GenerateGUID()
+	return tostring(math.random(1, 2 ^ 30))
+end
+
+-- ── Boot ─────────────────────────────────────────────────────────────────
+
+local closeCallbacks = {}
+
+function Engine.boot(Shim)
+	Engine.Shim = Shim
+	Engine.dataModel = Shim.dataModel
+	Shim.services.DataStoreService = DataStoreService
+	Shim.services.MarketplaceService = MarketplaceService
+	Shim.services.PolicyService = PolicyService
+	Shim.services.AnalyticsService = AnalyticsService
+	Shim.services.MessagingService = MessagingService
+	Shim.services.HttpService = HttpService
+	Shim.gameProperties.JobId = "test-job"
+	Shim.gameProperties.PlaceId = 46
+	Shim.gameProperties.CreatorId = 1
+	Shim.gameProperties.CreatorType = roblox.Enum.CreatorType.User
+	Shim.gameProperties.BindToClose = function(_, fn)
+		table.insert(closeCallbacks, fn)
+	end
+	Shim.onWarn = function(...)
+		local parts = {}
+		for i = 1, select("#", ...) do
+			table.insert(parts, tostring(select(i, ...)))
+		end
+		table.insert(Engine.warnings, table.concat(parts, " "))
+	end
+
+	-- Remotes without a ReplicatedStorage instance: a fake Net with real
+	-- RemoteEvent/RemoteFunction instances (events implemented above).
+	local remotes = {}
+	local FakeNet = {}
+	function FakeNet.setupServer() end
+	local function get(name, className)
+		local remote = remotes[name]
+		if not remote then
+			remote = roblox.Instance.new(className)
+			remote.Name = name
+			remotes[name] = remote
+		end
+		return remote
+	end
+	function FakeNet.event(name)
+		return get(name, "RemoteEvent")
+	end
+	function FakeNet.func(name)
+		return get(name, "RemoteFunction")
+	end
+	Engine.Net = FakeNet
+	Shim.preload("src/shared/Net.luau", FakeNet)
+
+	Shim.require("src/server")
+	Engine.syncPositions(Engine.dataModel:GetService("Workspace"))
+
+	-- drive Heartbeat at ~20 Hz while tests run
+	Engine.running = true
+	task.spawn(function()
+		local last = os.clock()
+		while Engine.running do
+			task.wait(0.05)
+			local now = os.clock()
+			Engine.dataModel:GetService("RunService").Heartbeat:Fire(now - last)
+			last = now
+		end
+	end)
+end
+
+-- Lune keeps Position and CFrame as independent stored properties; mirror
+-- CFrame into Position so engine-style `part.Position` reads work.
+function Engine.syncPositions(root)
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Position = d.CFrame.Position
+		end
+	end
+end
+
+function Engine.stop()
+	Engine.running = false
+end
+
+function Engine.close()
+	for _, fn in closeCallbacks do
+		fn()
+	end
+end
+
+-- ── Players ──────────────────────────────────────────────────────────────
+
+function Engine.spawnCharacter(player, position)
+	local character = roblox.Instance.new("Model")
+	character.Name = player.Name
+	local root = roblox.Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = roblox.Vector3.new(2, 2, 1)
+	root.CFrame = roblox.CFrame.new(position or roblox.Vector3.new(0, 5, 0))
+	root.Position = root.CFrame.Position
+	root.Parent = character
+	local humanoid = roblox.Instance.new("Humanoid")
+	humanoid.Health = 100
+	humanoid.Parent = character
+	character.PrimaryPart = root
+	character.Parent = Engine.dataModel:GetService("Workspace")
+	player.Character = character
+	player.CharacterAdded:Fire(character)
+	return character
+end
+
+function Engine.addPlayer(userId: number, name: string)
+	local player = roblox.Instance.new("Player")
+	player.Name = name
+	player.DisplayName = name
+	player.UserId = userId
+	player.MembershipType = roblox.Enum.MembershipType.None
+	player.Parent = players()
+	players().PlayerAdded:Fire(player)
+	Engine.spawnCharacter(player)
+	return player
+end
+
+function Engine.removePlayer(player)
+	players().PlayerRemoving:Fire(player)
+	task.wait(0.1)
+	player.Parent = nil
+end
+
+function Engine.root(player)
+	return player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+end
+
+function Engine.moveTo(player, position)
+	local root = Engine.root(player)
+	root.CFrame = roblox.CFrame.new(position + roblox.Vector3.new(0, 3, 0))
+	root.Position = root.CFrame.Position
+end
+
+-- Client -> server
+function Engine.fire(player, name, ...)
+	Engine.Net.event(name).OnServerEvent:Fire(player, ...)
+	task.wait()
+end
+
+function Engine.invoke(player, name, ...)
+	local handler = Engine.Net.func(name).OnServerInvoke
+	assert(handler, `no OnServerInvoke for {name}`)
+	return handler(player, ...)
+end
+
+function Engine.waitFor(predicate, timeout: number?): boolean
+	local deadline = os.clock() + (timeout or 5)
+	while os.clock() < deadline do
+		if predicate() then
+			return true
+		end
+		task.wait(0.05)
+	end
+	return predicate() and true or false
+end
+
+-- Last server -> client event with this name (optionally for one player).
+function Engine.lastClient(name: string, player)
+	for i = #Engine.clientLog, 1, -1 do
+		local entry = Engine.clientLog[i]
+		if entry.name == name and (player == nil or entry.player == player or entry.player == nil) then
+			return entry.args
+		end
+	end
+	return nil
+end
+
+function Engine.clearLog()
+	table.clear(Engine.clientLog)
+end
+
+return Engine

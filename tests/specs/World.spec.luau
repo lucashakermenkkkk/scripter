@@ -47,6 +47,7 @@ return function(t, Shim)
 		expect(#anchors.portals).toBe(#Worlds.list * 2)
 		expect(anchors.forge.Magnitude).toBeGreaterThan(1)
 		expect(anchors.monument ~= nil).toBeTruthy()
+		expect(#anchors.meteorSpots).toBeGreaterThan(7)
 
 		-- every rune sits on its own zone's island disc
 		for _, rune in anchors.runes do

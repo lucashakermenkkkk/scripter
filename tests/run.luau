@@ -26,6 +26,6 @@ for _, failure in results.failures do
 	print(failure)
 end
 print(`\n{results.passed} passed, {results.failed} failed`)
-if results.failed > 0 then
-	process.exit(1)
-end
+-- background threads (server loops in the integration spec) must not keep
+-- the process alive
+process.exit(if results.failed > 0 then 1 else 0)

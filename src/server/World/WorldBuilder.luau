@@ -42,6 +42,7 @@ export type Anchors = {
 	shrine: Vector3,
 	vipChest: Vector3,
 	runes: { Rune },
+	meteorSpots: { Vector3 }, -- hub positions where Meteor Shower rocks land
 	monument: Structures.Monument,
 	folder: Folder,
 }
@@ -461,6 +462,20 @@ local function buildHub(folder: Folder, anchors: Anchors, runeRng: Random, nextR
 		)
 	end
 
+	-- meteor landing spots (kept free of decoration)
+	local meteorRng = Random.new(4646)
+	local tries = 0
+	while #anchors.meteorSpots < 12 and tries < 500 do
+		tries += 1
+		local angle = meteorRng:NextNumber(0, math.pi * 2)
+		local r = meteorRng:NextNumber(26, 74)
+		local p = Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+		if free(reserved, p, 7) then
+			reserve(p, 7)
+			table.insert(anchors.meteorSpots, (frame * CFrame.new(p)).Position)
+		end
+	end
+
 	local decor = Instance.new("Folder")
 	decor.Name = "Decor"
 	decor.Parent = hub
@@ -492,6 +507,7 @@ function WorldBuilder.build(parent: Instance): Anchors
 		shrine = Vector3.zero,
 		vipChest = Vector3.zero,
 		runes = {},
+		meteorSpots = {},
 		monument = nil :: any,
 		folder = folder,
 	}

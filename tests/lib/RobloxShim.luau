@@ -70,6 +70,36 @@ makeNode = function(path: string)
 					local child = childPath(path, name)
 					return child and makeNode(child)
 				end
+			elseif key == "ClassName" then
+				return if files[path] then "ModuleScript" else "Folder"
+			elseif key == "IsA" then
+				return function(_, className)
+					return className == (if files[path] then "ModuleScript" else "Folder")
+						or className == "Instance"
+				end
+			elseif key == "GetChildren" then
+				return function()
+					local children = {}
+					if dirs[path] then
+						local seen = {}
+						for file in files do
+							local dir, name = string.match(file, "^(.*)/([^/]+)%.luau$")
+							if dir == path and not string.match(name, "^init") and not seen[name] then
+								seen[name] = true
+								table.insert(children, makeNode(file))
+							end
+						end
+						for dir in dirs do
+							if dirname(dir) == path and dir ~= path then
+								table.insert(children, makeNode(dir))
+							end
+						end
+					end
+					table.sort(children, function(a, b)
+						return rawget(a, "__path") < rawget(b, "__path")
+					end)
+					return children
+				end
 			end
 			if dirs[path] then
 				local child = childPath(path, key)
@@ -115,6 +145,7 @@ roblox.implementMethod("Model", "PivotTo", function(model, target)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CFrame = delta * d.CFrame
+			d.Position = d.CFrame.Position -- Lune stores Position separately
 		end
 	end
 end)
@@ -154,24 +185,42 @@ end
 local dataModel = roblox.Instance.new("DataModel")
 local replicatedProxy
 
+-- Services can be swapped for in-memory fakes (see tests/lib/Engine.luau).
+Shim.services = {}
+Shim.gameProperties = {}
+Shim.onWarn = nil
+
 local game = setmetatable({}, {
-	__index = {
-		GetService = function(_, name: string)
-			if name == "ReplicatedStorage" then
-				return replicatedProxy
+	__index = function(_, key)
+		if key == "GetService" then
+			return function(_, name: string)
+				if name == "ReplicatedStorage" then
+					return replicatedProxy
+				end
+				local override = Shim.services[name]
+				if override ~= nil then
+					return override
+				end
+				return dataModel:GetService(name)
 			end
-			return dataModel:GetService(name)
-		end,
-	},
+		end
+		local value = Shim.gameProperties[key]
+		if value == nil then
+			error(`[shim] game.{key} is not emulated`, 2)
+		end
+		return value
+	end,
 })
 
 local function sourceFor(path: string): (string, string)
 	if files[path] then
 		return fs.readFile(path), path
 	end
-	local init = path .. "/init.luau"
-	if files[init] then
-		return fs.readFile(init), init
+	for _, initName in { "/init.luau", "/init.server.luau", "/init.client.luau" } do
+		local init = path .. initName
+		if files[init] then
+			return fs.readFile(init), init
+		end
 	end
 	error(`[shim] cannot require {path}`)
 end
@@ -208,7 +257,11 @@ shimRequire = function(target)
 			Random = RandomShim,
 			game = game,
 			warn = function(...)
-				print("[warn]", ...)
+				if Shim.onWarn then
+					Shim.onWarn(...)
+				else
+					print("[warn]", ...)
+				end
 			end,
 		},
 	})
@@ -234,6 +287,11 @@ replicatedProxy = setmetatable({}, {
 Shim.roblox = roblox
 Shim.Random = RandomShim
 Shim.dataModel = dataModel
+
+-- Inject a module result (e.g. a fake Net) before anything requires it.
+function Shim.preload(path: string, value: any)
+	cache[path] = value
+end
 
 function Shim.node(path: string)
 	return makeNode(path)
