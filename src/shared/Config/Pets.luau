@@ -1,6 +1,10 @@
 --!strict
--- The 41 pets. `boost` is the additive multiplier a pet adds to both coins and
--- mining damage (0.25 = +25%). `look` drives the procedural voxel model.
+-- The pet catalogue: 88 species plus one unique pet.
+--   level  — base Greek rarity level (1..46, see Config/Rarities). The Word
+--            Forge can inscribe a pet to a higher level; every level above the
+--            base multiplies the pet's boost by LEVEL_GROWTH.
+--   boost  — base additive multiplier on coins and mining damage (0.25 = +25%).
+--   look   — drives the procedural voxel model (Shared/Models/PetModels).
 
 export type PetLook = {
 	archetype: string, -- quad | bird | blob | dragon | golem | bug | fish | humanoid | bat
@@ -29,20 +33,22 @@ export type PetLook = {
 export type Pet = {
 	id: string,
 	name: string,
-	rarity: string,
+	level: number,
 	boost: number,
 	look: PetLook,
+	unique: boolean?, -- only one copy may ever exist in the game
+	soulbound: boolean?, -- cannot be deleted, fused or traded
+	omni: number?, -- multiplies every stat when equipped
 }
 
 local rgb = Color3.fromRGB
 
 local list: { Pet } = {
-	-- Meadow Egg
 	{
 		id = "bunny",
 		name = "Bunny",
-		rarity = "Common",
-		boost = 0.10,
+		level = 1,
+		boost = 0.1,
 		look = {
 			archetype = "quad",
 			primary = rgb(245, 245, 245),
@@ -55,7 +61,7 @@ local list: { Pet } = {
 	{
 		id = "puppy",
 		name = "Puppy",
-		rarity = "Common",
+		level = 2,
 		boost = 0.15,
 		look = {
 			archetype = "quad",
@@ -69,7 +75,7 @@ local list: { Pet } = {
 	{
 		id = "kitty",
 		name = "Kitty",
-		rarity = "Uncommon",
+		level = 3,
 		boost = 0.25,
 		look = {
 			archetype = "quad",
@@ -83,7 +89,7 @@ local list: { Pet } = {
 	{
 		id = "fox",
 		name = "Fox",
-		rarity = "Rare",
+		level = 5,
 		boost = 0.45,
 		look = {
 			archetype = "quad",
@@ -97,7 +103,7 @@ local list: { Pet } = {
 	{
 		id = "owl",
 		name = "Owl",
-		rarity = "Epic",
+		level = 7,
 		boost = 0.9,
 		look = {
 			archetype = "bird",
@@ -111,7 +117,7 @@ local list: { Pet } = {
 	{
 		id = "unicorn",
 		name = "Unicorn",
-		rarity = "Legendary",
+		level = 9,
 		boost = 2.2,
 		look = {
 			archetype = "quad",
@@ -128,7 +134,7 @@ local list: { Pet } = {
 	{
 		id = "clover_spirit",
 		name = "Clover Spirit",
-		rarity = "Secret",
+		level = 14,
 		boost = 15,
 		look = {
 			archetype = "blob",
@@ -141,12 +147,10 @@ local list: { Pet } = {
 			scale = 1.15,
 		},
 	},
-
-	-- Canyon Egg
 	{
 		id = "lizard",
 		name = "Lizard",
-		rarity = "Common",
+		level = 4,
 		boost = 0.6,
 		look = {
 			archetype = "quad",
@@ -160,7 +164,7 @@ local list: { Pet } = {
 	{
 		id = "scorpion",
 		name = "Scorpion",
-		rarity = "Common",
+		level = 5,
 		boost = 0.9,
 		look = {
 			archetype = "bug",
@@ -174,7 +178,7 @@ local list: { Pet } = {
 	{
 		id = "camel",
 		name = "Camel",
-		rarity = "Uncommon",
+		level = 6,
 		boost = 1.4,
 		look = {
 			archetype = "quad",
@@ -189,7 +193,7 @@ local list: { Pet } = {
 	{
 		id = "fennec",
 		name = "Fennec Fox",
-		rarity = "Rare",
+		level = 8,
 		boost = 2.4,
 		look = {
 			archetype = "quad",
@@ -203,7 +207,7 @@ local list: { Pet } = {
 	{
 		id = "sphinx_cat",
 		name = "Sphinx Cat",
-		rarity = "Epic",
+		level = 10,
 		boost = 5,
 		look = {
 			archetype = "quad",
@@ -218,7 +222,7 @@ local list: { Pet } = {
 	{
 		id = "golden_scarab",
 		name = "Golden Scarab",
-		rarity = "Legendary",
+		level = 12,
 		boost = 12,
 		look = {
 			archetype = "bug",
@@ -233,7 +237,7 @@ local list: { Pet } = {
 	{
 		id = "sand_djinn",
 		name = "Sand Djinn",
-		rarity = "Secret",
+		level = 17,
 		boost = 80,
 		look = {
 			archetype = "humanoid",
@@ -246,12 +250,10 @@ local list: { Pet } = {
 			scale = 1.15,
 		},
 	},
-
-	-- Frost Egg
 	{
 		id = "penguin",
 		name = "Penguin",
-		rarity = "Common",
+		level = 7,
 		boost = 4,
 		look = {
 			archetype = "bird",
@@ -264,7 +266,7 @@ local list: { Pet } = {
 	{
 		id = "seal",
 		name = "Seal",
-		rarity = "Common",
+		level = 8,
 		boost = 6,
 		look = {
 			archetype = "fish",
@@ -276,7 +278,7 @@ local list: { Pet } = {
 	{
 		id = "snow_owl",
 		name = "Snow Owl",
-		rarity = "Uncommon",
+		level = 9,
 		boost = 9,
 		look = {
 			archetype = "bird",
@@ -290,7 +292,7 @@ local list: { Pet } = {
 	{
 		id = "arctic_wolf",
 		name = "Arctic Wolf",
-		rarity = "Rare",
+		level = 11,
 		boost = 15,
 		look = {
 			archetype = "quad",
@@ -304,7 +306,7 @@ local list: { Pet } = {
 	{
 		id = "yeti",
 		name = "Yeti",
-		rarity = "Epic",
+		level = 13,
 		boost = 28,
 		look = {
 			archetype = "humanoid",
@@ -317,7 +319,7 @@ local list: { Pet } = {
 	{
 		id = "ice_dragon",
 		name = "Ice Dragon",
-		rarity = "Legendary",
+		level = 15,
 		boost = 70,
 		look = {
 			archetype = "dragon",
@@ -333,7 +335,7 @@ local list: { Pet } = {
 	{
 		id = "aurora_fox",
 		name = "Aurora Fox",
-		rarity = "Secret",
+		level = 20,
 		boost = 450,
 		look = {
 			archetype = "quad",
@@ -348,12 +350,10 @@ local list: { Pet } = {
 			scale = 1.15,
 		},
 	},
-
-	-- Magma Egg
 	{
 		id = "lava_slime",
 		name = "Lava Slime",
-		rarity = "Common",
+		level = 10,
 		boost = 20,
 		look = {
 			archetype = "blob",
@@ -366,7 +366,7 @@ local list: { Pet } = {
 	{
 		id = "fire_bat",
 		name = "Fire Bat",
-		rarity = "Common",
+		level = 11,
 		boost = 30,
 		look = {
 			archetype = "bat",
@@ -380,7 +380,7 @@ local list: { Pet } = {
 	{
 		id = "salamander",
 		name = "Salamander",
-		rarity = "Uncommon",
+		level = 12,
 		boost = 45,
 		look = {
 			archetype = "quad",
@@ -394,7 +394,7 @@ local list: { Pet } = {
 	{
 		id = "magma_golem",
 		name = "Magma Golem",
-		rarity = "Rare",
+		level = 14,
 		boost = 75,
 		look = {
 			archetype = "golem",
@@ -407,7 +407,7 @@ local list: { Pet } = {
 	{
 		id = "inferno_hound",
 		name = "Inferno Hound",
-		rarity = "Epic",
+		level = 16,
 		boost = 140,
 		look = {
 			archetype = "quad",
@@ -423,7 +423,7 @@ local list: { Pet } = {
 	{
 		id = "phoenix",
 		name = "Phoenix",
-		rarity = "Legendary",
+		level = 18,
 		boost = 360,
 		look = {
 			archetype = "bird",
@@ -440,7 +440,7 @@ local list: { Pet } = {
 	{
 		id = "ember_king",
 		name = "Ember King",
-		rarity = "Secret",
+		level = 23,
 		boost = 2_200,
 		look = {
 			archetype = "golem",
@@ -454,12 +454,10 @@ local list: { Pet } = {
 			scale = 1.2,
 		},
 	},
-
-	-- Cosmic Egg
 	{
 		id = "star_blob",
 		name = "Star Blob",
-		rarity = "Common",
+		level = 13,
 		boost = 110,
 		look = {
 			archetype = "blob",
@@ -472,7 +470,7 @@ local list: { Pet } = {
 	{
 		id = "alien",
 		name = "Alien",
-		rarity = "Common",
+		level = 14,
 		boost = 160,
 		look = {
 			archetype = "humanoid",
@@ -485,7 +483,7 @@ local list: { Pet } = {
 	{
 		id = "moon_bunny",
 		name = "Moon Bunny",
-		rarity = "Uncommon",
+		level = 15,
 		boost = 250,
 		look = {
 			archetype = "quad",
@@ -500,7 +498,7 @@ local list: { Pet } = {
 	{
 		id = "comet_cat",
 		name = "Comet Cat",
-		rarity = "Rare",
+		level = 17,
 		boost = 400,
 		look = {
 			archetype = "quad",
@@ -515,7 +513,7 @@ local list: { Pet } = {
 	{
 		id = "nebula_whale",
 		name = "Nebula Whale",
-		rarity = "Epic",
+		level = 19,
 		boost = 750,
 		look = {
 			archetype = "fish",
@@ -530,7 +528,7 @@ local list: { Pet } = {
 	{
 		id = "galaxy_dragon",
 		name = "Galaxy Dragon",
-		rarity = "Legendary",
+		level = 21,
 		boost = 2_000,
 		look = {
 			archetype = "dragon",
@@ -546,7 +544,7 @@ local list: { Pet } = {
 	{
 		id = "black_hole_cat",
 		name = "Black Hole Cat",
-		rarity = "Secret",
+		level = 26,
 		boost = 12_000,
 		look = {
 			archetype = "quad",
@@ -562,12 +560,336 @@ local list: { Pet } = {
 			scale = 1.2,
 		},
 	},
-
-	-- Mythic Egg (gems)
+	{
+		id = "gem_beetle",
+		name = "Gem Beetle",
+		level = 16,
+		boost = 600,
+		look = {
+			archetype = "bug",
+			primary = rgb(120, 90, 200),
+			secondary = rgb(200, 140, 255),
+			accent = rgb(120, 255, 255),
+			antenna = true,
+		},
+	},
+	{
+		id = "quartz_fox",
+		name = "Quartz Fox",
+		level = 17,
+		boost = 900,
+		look = {
+			archetype = "quad",
+			primary = rgb(230, 226, 250),
+			secondary = rgb(180, 170, 230),
+			accent = rgb(255, 120, 255),
+			ears = "pointy",
+			tail = "fluffy",
+		},
+	},
+	{
+		id = "crystal_bat",
+		name = "Crystal Bat",
+		level = 18,
+		boost = 1_400,
+		look = {
+			archetype = "bat",
+			primary = rgb(90, 70, 140),
+			secondary = rgb(150, 255, 255),
+			accent = rgb(255, 120, 255),
+			wings = "bat",
+			ears = "pointy",
+			glow = true,
+		},
+	},
+	{
+		id = "prism_owl",
+		name = "Prism Owl",
+		level = 20,
+		boost = 2_300,
+		look = {
+			archetype = "bird",
+			primary = rgb(200, 240, 255),
+			secondary = rgb(255, 160, 255),
+			accent = rgb(120, 255, 255),
+			ears = "tufts",
+			wings = "feather",
+			glow = true,
+		},
+	},
+	{
+		id = "geode_golem",
+		name = "Geode Golem",
+		level = 22,
+		boost = 4_200,
+		look = {
+			archetype = "golem",
+			primary = rgb(80, 70, 100),
+			secondary = rgb(200, 120, 255),
+			accent = rgb(120, 255, 255),
+			glow = true,
+		},
+	},
+	{
+		id = "diamond_dragon",
+		name = "Diamond Dragon",
+		level = 24,
+		boost = 11_000,
+		look = {
+			archetype = "dragon",
+			primary = rgb(220, 250, 255),
+			secondary = rgb(140, 220, 255),
+			accent = rgb(255, 255, 255),
+			wings = "bat",
+			horns = true,
+			glow = true,
+			sparkle = true,
+		},
+	},
+	{
+		id = "prism_wyrm",
+		name = "Prism Wyrm",
+		level = 29,
+		boost = 65_000,
+		look = {
+			archetype = "dragon",
+			primary = rgb(255, 120, 255),
+			secondary = rgb(120, 255, 255),
+			accent = rgb(255, 255, 160),
+			wings = "bat",
+			horns = true,
+			crown = true,
+			rainbow = true,
+			glow = true,
+			sparkle = true,
+			scale = 1.25,
+		},
+	},
+	{
+		id = "athena_owl",
+		name = "Owl of Athena",
+		level = 19,
+		boost = 3_200,
+		look = {
+			archetype = "bird",
+			primary = rgb(180, 170, 150),
+			secondary = rgb(240, 236, 220),
+			accent = rgb(255, 210, 60),
+			ears = "tufts",
+			wings = "feather",
+			helmet = true,
+		},
+	},
+	{
+		id = "laurel_deer",
+		name = "Laurel Deer",
+		level = 20,
+		boost = 4_800,
+		look = {
+			archetype = "quad",
+			primary = rgb(200, 150, 100),
+			secondary = rgb(255, 240, 210),
+			accent = rgb(90, 200, 90),
+			ears = "pointy",
+			tail = "puff",
+			horns = true,
+		},
+	},
+	{
+		id = "pegasus",
+		name = "Pegasus",
+		level = 21,
+		boost = 7_500,
+		look = {
+			archetype = "quad",
+			primary = rgb(255, 255, 255),
+			secondary = rgb(220, 230, 255),
+			accent = rgb(255, 214, 90),
+			ears = "pointy",
+			tail = "fluffy",
+			mane = true,
+			wings = "angel",
+		},
+	},
+	{
+		id = "nemean_lion",
+		name = "Nemean Lion",
+		level = 23,
+		boost = 12_500,
+		look = {
+			archetype = "quad",
+			primary = rgb(240, 190, 80),
+			secondary = rgb(200, 120, 40),
+			accent = rgb(255, 240, 160),
+			ears = "floppy",
+			tail = "thin",
+			mane = true,
+			glow = true,
+		},
+	},
+	{
+		id = "medusa",
+		name = "Medusa",
+		level = 25,
+		boost = 23_000,
+		look = {
+			archetype = "humanoid",
+			primary = rgb(110, 190, 120),
+			secondary = rgb(60, 120, 70),
+			accent = rgb(255, 214, 90),
+			antenna = true,
+			crown = true,
+			glow = true,
+		},
+	},
+	{
+		id = "zeus_eagle",
+		name = "Zeus Eagle",
+		level = 27,
+		boost = 60_000,
+		look = {
+			archetype = "bird",
+			primary = rgb(240, 240, 250),
+			secondary = rgb(255, 214, 90),
+			accent = rgb(120, 200, 255),
+			wings = "feather",
+			crown = true,
+			glow = true,
+			sparkle = true,
+		},
+	},
+	{
+		id = "olympian_titan",
+		name = "Olympian Titan",
+		level = 32,
+		boost = 350_000,
+		look = {
+			archetype = "golem",
+			primary = rgb(240, 240, 232),
+			secondary = rgb(255, 214, 90),
+			accent = rgb(120, 200, 255),
+			crown = true,
+			halo = true,
+			rainbow = true,
+			glow = true,
+			sparkle = true,
+			scale = 1.3,
+		},
+	},
+	{
+		id = "chaos_blob",
+		name = "Chaos Blob",
+		level = 22,
+		boost = 18_000,
+		look = {
+			archetype = "blob",
+			primary = rgb(40, 20, 60),
+			secondary = rgb(200, 60, 255),
+			accent = rgb(255, 255, 255),
+			glow = true,
+		},
+	},
+	{
+		id = "aether_cat",
+		name = "Aether Cat",
+		level = 23,
+		boost = 27_000,
+		look = {
+			archetype = "quad",
+			primary = rgb(200, 255, 255),
+			secondary = rgb(120, 200, 255),
+			accent = rgb(255, 255, 255),
+			ears = "pointy",
+			tail = "flame",
+			glow = true,
+		},
+	},
+	{
+		id = "primordial_whale",
+		name = "Primordial Whale",
+		level = 24,
+		boost = 42_000,
+		look = {
+			archetype = "fish",
+			primary = rgb(20, 20, 40),
+			secondary = rgb(120, 80, 255),
+			accent = rgb(255, 200, 90),
+			glow = true,
+			sparkle = true,
+			scale = 1.3,
+		},
+	},
+	{
+		id = "infinity_dragon",
+		name = "Infinity Dragon",
+		level = 26,
+		boost = 70_000,
+		look = {
+			archetype = "dragon",
+			primary = rgb(16, 16, 24),
+			secondary = rgb(255, 90, 160),
+			accent = rgb(255, 255, 255),
+			wings = "bat",
+			horns = true,
+			glow = true,
+			sparkle = true,
+		},
+	},
+	{
+		id = "eternal_phoenix",
+		name = "Eternal Phoenix",
+		level = 28,
+		boost = 130_000,
+		look = {
+			archetype = "bird",
+			primary = rgb(255, 255, 255),
+			secondary = rgb(255, 200, 90),
+			accent = rgb(255, 120, 255),
+			wings = "feather",
+			tail = "flame",
+			halo = true,
+			glow = true,
+			sparkle = true,
+		},
+	},
+	{
+		id = "apeiron_golem",
+		name = "Apeiron Golem",
+		level = 30,
+		boost = 340_000,
+		look = {
+			archetype = "golem",
+			primary = rgb(10, 10, 14),
+			secondary = rgb(255, 255, 255),
+			accent = rgb(200, 60, 255),
+			crown = true,
+			glow = true,
+			sparkle = true,
+			scale = 1.2,
+		},
+	},
+	{
+		id = "first_light",
+		name = "First Light",
+		level = 35,
+		boost = 2_000_000,
+		look = {
+			archetype = "blob",
+			primary = rgb(255, 255, 255),
+			secondary = rgb(255, 250, 220),
+			accent = rgb(255, 214, 90),
+			halo = true,
+			crown = true,
+			rainbow = true,
+			glow = true,
+			sparkle = true,
+			scale = 1.3,
+		},
+	},
 	{
 		id = "pixel_knight",
 		name = "Pixel Knight",
-		rarity = "Epic",
+		level = 16,
 		boost = 6,
 		look = {
 			archetype = "humanoid",
@@ -580,7 +902,7 @@ local list: { Pet } = {
 	{
 		id = "crystal_golem",
 		name = "Crystal Golem",
-		rarity = "Epic",
+		level = 18,
 		boost = 12,
 		look = {
 			archetype = "golem",
@@ -593,7 +915,7 @@ local list: { Pet } = {
 	{
 		id = "rainbow_unicorn",
 		name = "Rainbow Unicorn",
-		rarity = "Legendary",
+		level = 20,
 		boost = 40,
 		look = {
 			archetype = "quad",
@@ -611,7 +933,7 @@ local list: { Pet } = {
 	{
 		id = "shadow_dragon",
 		name = "Shadow Dragon",
-		rarity = "Mythic",
+		level = 24,
 		boost = 150,
 		look = {
 			archetype = "dragon",
@@ -627,7 +949,7 @@ local list: { Pet } = {
 	{
 		id = "angel_cat",
 		name = "Angel Cat",
-		rarity = "Mythic",
+		level = 27,
 		boost = 450,
 		look = {
 			archetype = "quad",
@@ -645,7 +967,7 @@ local list: { Pet } = {
 	{
 		id = "pixel_titan",
 		name = "Pixel Titan",
-		rarity = "Secret",
+		level = 30,
 		boost = 2_500,
 		look = {
 			archetype = "golem",
@@ -659,6 +981,446 @@ local list: { Pet } = {
 			scale = 1.3,
 		},
 	},
+	{
+		id = "halo_hamster",
+		name = "Halo Hamster",
+		level = 8,
+		boost = 1.5,
+		look = {
+			archetype = "blob",
+			primary = rgb(240, 200, 150),
+			secondary = rgb(255, 240, 220),
+			accent = rgb(255, 220, 90),
+			ears = "floppy",
+			halo = true,
+		},
+	},
+	{
+		id = "pegasus_pony",
+		name = "Pegasus Pony",
+		level = 10,
+		boost = 3,
+		look = {
+			archetype = "quad",
+			primary = rgb(250, 240, 255),
+			secondary = rgb(200, 180, 255),
+			accent = rgb(255, 220, 90),
+			ears = "pointy",
+			tail = "fluffy",
+			wings = "angel",
+			scale = 0.9,
+		},
+	},
+	{
+		id = "cherub_cat",
+		name = "Cherub Cat",
+		level = 12,
+		boost = 6,
+		look = {
+			archetype = "quad",
+			primary = rgb(255, 230, 240),
+			secondary = rgb(255, 200, 220),
+			accent = rgb(255, 220, 90),
+			ears = "pointy",
+			tail = "thin",
+			wings = "angel",
+			halo = true,
+		},
+	},
+	{
+		id = "seraph_owl",
+		name = "Seraph Owl",
+		level = 15,
+		boost = 14,
+		look = {
+			archetype = "bird",
+			primary = rgb(255, 255, 240),
+			secondary = rgb(255, 230, 160),
+			accent = rgb(255, 200, 60),
+			wings = "angel",
+			halo = true,
+			glow = true,
+		},
+	},
+	{
+		id = "ascended_lion",
+		name = "Ascended Lion",
+		level = 19,
+		boost = 40,
+		look = {
+			archetype = "quad",
+			primary = rgb(255, 230, 150),
+			secondary = rgb(255, 255, 255),
+			accent = rgb(255, 200, 60),
+			ears = "floppy",
+			tail = "thin",
+			mane = true,
+			wings = "angel",
+			halo = true,
+			glow = true,
+			sparkle = true,
+		},
+	},
+	{
+		id = "satyr_goat",
+		name = "Satyr Goat",
+		level = 14,
+		boost = 20,
+		look = {
+			archetype = "quad",
+			primary = rgb(170, 130, 90),
+			secondary = rgb(240, 220, 190),
+			accent = rgb(80, 60, 40),
+			ears = "floppy",
+			tail = "puff",
+			horns = true,
+		},
+	},
+	{
+		id = "griffin",
+		name = "Griffin",
+		level = 16,
+		boost = 45,
+		look = {
+			archetype = "quad",
+			primary = rgb(220, 170, 90),
+			secondary = rgb(255, 250, 240),
+			accent = rgb(255, 200, 60),
+			ears = "tufts",
+			tail = "thin",
+			wings = "feather",
+		},
+	},
+	{
+		id = "cerberus_pup",
+		name = "Cerberus Pup",
+		level = 18,
+		boost = 90,
+		look = {
+			archetype = "quad",
+			primary = rgb(50, 40, 44),
+			secondary = rgb(200, 60, 40),
+			accent = rgb(255, 200, 60),
+			ears = "pointy",
+			tail = "flame",
+			horns = true,
+			glow = true,
+		},
+	},
+	{
+		id = "hydra",
+		name = "Hydra",
+		level = 21,
+		boost = 220,
+		look = {
+			archetype = "dragon",
+			primary = rgb(60, 170, 110),
+			secondary = rgb(200, 240, 140),
+			accent = rgb(255, 80, 80),
+			horns = true,
+			glow = true,
+		},
+	},
+	{
+		id = "minotaur",
+		name = "Minotaur",
+		level = 24,
+		boost = 600,
+		look = {
+			archetype = "humanoid",
+			primary = rgb(130, 80, 50),
+			secondary = rgb(220, 180, 140),
+			accent = rgb(255, 214, 90),
+			horns = true,
+			glow = true,
+		},
+	},
+	{
+		id = "cyclops",
+		name = "Cyclops",
+		level = 20,
+		boost = 300,
+		look = {
+			archetype = "humanoid",
+			primary = rgb(150, 180, 110),
+			secondary = rgb(220, 200, 160),
+			accent = rgb(255, 255, 255),
+			helmet = true,
+		},
+	},
+	{
+		id = "kraken",
+		name = "Kraken",
+		level = 22,
+		boost = 700,
+		look = {
+			archetype = "fish",
+			primary = rgb(140, 40, 90),
+			secondary = rgb(255, 120, 160),
+			accent = rgb(255, 230, 120),
+			glow = true,
+			scale = 1.25,
+		},
+	},
+	{
+		id = "chimera",
+		name = "Chimera",
+		level = 25,
+		boost = 1_600,
+		look = {
+			archetype = "dragon",
+			primary = rgb(230, 160, 60),
+			secondary = rgb(140, 70, 40),
+			accent = rgb(255, 80, 40),
+			wings = "bat",
+			horns = true,
+			mane = true,
+			glow = true,
+		},
+	},
+	{
+		id = "colossus",
+		name = "Colossus",
+		level = 28,
+		boost = 4_000,
+		look = {
+			archetype = "golem",
+			primary = rgb(180, 150, 90),
+			secondary = rgb(255, 214, 90),
+			accent = rgb(120, 200, 255),
+			crown = true,
+			glow = true,
+			scale = 1.25,
+		},
+	},
+	{
+		id = "atlas_golem",
+		name = "Atlas Golem",
+		level = 31,
+		boost = 11_000,
+		look = {
+			archetype = "golem",
+			primary = rgb(80, 90, 140),
+			secondary = rgb(150, 200, 255),
+			accent = rgb(255, 255, 255),
+			crown = true,
+			halo = true,
+			glow = true,
+			sparkle = true,
+			scale = 1.3,
+		},
+	},
+	{
+		id = "void_imp",
+		name = "Void Imp",
+		level = 26,
+		boost = 8_000,
+		look = {
+			archetype = "humanoid",
+			primary = rgb(40, 20, 60),
+			secondary = rgb(200, 60, 255),
+			accent = rgb(255, 80, 120),
+			horns = true,
+			glow = true,
+		},
+	},
+	{
+		id = "erebus_bat",
+		name = "Erebus Bat",
+		level = 28,
+		boost = 20_000,
+		look = {
+			archetype = "bat",
+			primary = rgb(20, 16, 30),
+			secondary = rgb(120, 60, 255),
+			accent = rgb(255, 255, 255),
+			wings = "bat",
+			ears = "pointy",
+			glow = true,
+			sparkle = true,
+		},
+	},
+	{
+		id = "nyx_moth",
+		name = "Nyx Moth",
+		level = 30,
+		boost = 50_000,
+		look = {
+			archetype = "bug",
+			primary = rgb(30, 24, 60),
+			secondary = rgb(160, 120, 255),
+			accent = rgb(255, 240, 160),
+			antenna = true,
+			wings = "angel",
+			glow = true,
+			sparkle = true,
+		},
+	},
+	{
+		id = "chaos_serpent",
+		name = "Chaos Serpent",
+		level = 33,
+		boost = 140_000,
+		look = {
+			archetype = "dragon",
+			primary = rgb(20, 10, 30),
+			secondary = rgb(255, 60, 200),
+			accent = rgb(120, 255, 255),
+			horns = true,
+			rainbow = true,
+			glow = true,
+			sparkle = true,
+		},
+	},
+	{
+		id = "kronos_dragon",
+		name = "Kronos Dragon",
+		level = 36,
+		boost = 460_000,
+		look = {
+			archetype = "dragon",
+			primary = rgb(60, 50, 20),
+			secondary = rgb(255, 214, 90),
+			accent = rgb(255, 255, 255),
+			wings = "bat",
+			horns = true,
+			crown = true,
+			rainbow = true,
+			glow = true,
+			sparkle = true,
+			scale = 1.35,
+		},
+	},
+	{
+		id = "delta_wisp",
+		name = "Delta Wisp",
+		level = 34,
+		boost = 460_000,
+		look = {
+			archetype = "blob",
+			primary = rgb(120, 255, 255),
+			secondary = rgb(255, 255, 255),
+			accent = rgb(255, 120, 255),
+			halo = true,
+			glow = true,
+			sparkle = true,
+		},
+	},
+	{
+		id = "sigma_sphinx",
+		name = "Sigma Sphinx",
+		level = 37,
+		boost = 1_500_000,
+		look = {
+			archetype = "quad",
+			primary = rgb(255, 214, 90),
+			secondary = rgb(30, 30, 60),
+			accent = rgb(255, 255, 255),
+			ears = "pointy",
+			tail = "thin",
+			crown = true,
+			wings = "feather",
+			glow = true,
+			sparkle = true,
+		},
+	},
+	{
+		id = "psi_phoenix",
+		name = "Psi Phoenix",
+		level = 40,
+		boost = 4_600_000,
+		look = {
+			archetype = "bird",
+			primary = rgb(160, 60, 255),
+			secondary = rgb(255, 120, 255),
+			accent = rgb(255, 255, 255),
+			wings = "feather",
+			tail = "flame",
+			crown = true,
+			rainbow = true,
+			glow = true,
+			sparkle = true,
+		},
+	},
+	{
+		id = "omega_titan",
+		name = "Omega Titan",
+		level = 43,
+		boost = 16_000_000,
+		look = {
+			archetype = "golem",
+			primary = rgb(255, 255, 255),
+			secondary = rgb(20, 20, 24),
+			accent = rgb(255, 214, 90),
+			crown = true,
+			halo = true,
+			rainbow = true,
+			glow = true,
+			sparkle = true,
+			scale = 1.4,
+		},
+	},
+	{
+		id = "apeiron_spawn",
+		name = "Apeiron Spawn",
+		level = 45,
+		boost = 46_000_000,
+		look = {
+			archetype = "dragon",
+			primary = rgb(0, 0, 0),
+			secondary = rgb(255, 255, 255),
+			accent = rgb(255, 120, 255),
+			wings = "bat",
+			horns = true,
+			halo = true,
+			crown = true,
+			rainbow = true,
+			glow = true,
+			sparkle = true,
+			scale = 1.4,
+		},
+	},
+	{
+		id = "rune_warden",
+		name = "Rune Warden",
+		level = 39,
+		boost = 46_000,
+		look = {
+			archetype = "golem",
+			primary = rgb(60, 60, 80),
+			secondary = rgb(120, 255, 200),
+			accent = rgb(255, 255, 255),
+			crown = true,
+			glow = true,
+			sparkle = true,
+			scale = 1.2,
+		},
+	},
+	-- The one and only. Forged by typing the 46-letter word at the Word Forge;
+	-- the first player in the world to do it is the only owner, forever.
+	{
+		id = "pneumo",
+		name = "Pneumoultramicroscopicossilicovulcanoconiótico",
+		level = 46,
+		boost = 0,
+		unique = true,
+		soulbound = true,
+		omni = 1e46,
+		look = {
+			archetype = "dragon",
+			primary = rgb(255, 255, 255),
+			secondary = rgb(20, 20, 24),
+			accent = rgb(255, 214, 90),
+			wings = "angel",
+			horns = true,
+			halo = true,
+			crown = true,
+			rainbow = true,
+			glow = true,
+			sparkle = true,
+			scale = 1.6,
+		},
+	},
 }
 
 local byId: { [string]: Pet } = {}
@@ -666,7 +1428,7 @@ for _, pet in list do
 	byId[pet.id] = pet
 end
 
--- Tier multipliers: 5 identical pets fuse into the next tier.
+-- Tier multipliers: 5 identical pets (same species and level) fuse upward.
 local TIERS = table.freeze({
 	{ id = 0, name = "Normal", multiplier = 1 },
 	{ id = 1, name = "Golden", multiplier = 2.5 },
@@ -679,4 +1441,8 @@ return table.freeze({
 	TIERS = TIERS,
 	FUSE_COUNT = 5,
 	MAX_TIER = 2,
+	LEVEL_GROWTH = 1.5, -- boost multiplier per inscribed level above the base
+	REBIRTH_RESONANCE = 0.1, -- every rebirth adds +10% to every pet's boost
+	UNIQUE_PET = "pneumo",
+	RUNE_PET = "rune_warden",
 })

@@ -1,6 +1,6 @@
 --!strict
--- World (island) definitions. Positions are island centers; the hub sits at
--- the origin and the islands float around it at different heights.
+-- World (island) definitions. Eight islands float on a ring (radius 520)
+-- around the hub, climbing higher as they get harder.
 
 export type WorldTheme = {
 	ground: Color3,
@@ -34,7 +34,7 @@ local list: { World } = {
 		name = "Pixel Meadows",
 		unlockCost = 0,
 		minRebirths = 0,
-		center = Vector3.new(0, 0, -420),
+		center = Vector3.new(0, 0, -520),
 		eggId = "meadow_egg",
 		theme = {
 			ground = Color3.fromRGB(98, 196, 72),
@@ -56,7 +56,7 @@ local list: { World } = {
 		name = "Dusty Dunes",
 		unlockCost = 2_500,
 		minRebirths = 0,
-		center = Vector3.new(420, 40, -200),
+		center = Vector3.new(368, 30, -368),
 		eggId = "canyon_egg",
 		theme = {
 			ground = Color3.fromRGB(236, 200, 120),
@@ -78,7 +78,7 @@ local list: { World } = {
 		name = "Frosty Peaks",
 		unlockCost = 150_000,
 		minRebirths = 1,
-		center = Vector3.new(420, 80, 260),
+		center = Vector3.new(520, 60, 0),
 		eggId = "frost_egg",
 		theme = {
 			ground = Color3.fromRGB(236, 246, 255),
@@ -100,7 +100,7 @@ local list: { World } = {
 		name = "Magma Core",
 		unlockCost = 12_000_000,
 		minRebirths = 3,
-		center = Vector3.new(-420, 60, 260),
+		center = Vector3.new(368, 90, 368),
 		eggId = "magma_egg",
 		theme = {
 			ground = Color3.fromRGB(60, 52, 56),
@@ -122,7 +122,7 @@ local list: { World } = {
 		name = "Cosmic Void",
 		unlockCost = 1_500_000_000,
 		minRebirths = 6,
-		center = Vector3.new(-420, 120, -200),
+		center = Vector3.new(0, 120, 520),
 		eggId = "cosmic_egg",
 		theme = {
 			ground = Color3.fromRGB(58, 40, 110),
@@ -136,6 +136,72 @@ local list: { World } = {
 			fogEnd = 900,
 			atmosphereDensity = 0.3,
 			music = "music_cosmic",
+		},
+	},
+	{
+		id = "crystal",
+		index = 6,
+		name = "Crystal Caverns",
+		unlockCost = 250_000_000_000,
+		minRebirths = 10,
+		center = Vector3.new(-368, 80, 368),
+		eggId = "crystal_egg",
+		theme = {
+			ground = Color3.fromRGB(70, 60, 100),
+			groundSide = Color3.fromRGB(50, 42, 80),
+			underside = Color3.fromRGB(34, 28, 56),
+			accent = Color3.fromRGB(255, 120, 255),
+			fog = Color3.fromRGB(80, 60, 130),
+			ambient = Color3.fromRGB(120, 100, 170),
+			sky = Color3.fromRGB(40, 20, 70),
+			clockTime = 20.5,
+			fogEnd = 650,
+			atmosphereDensity = 0.4,
+			music = "music_crystal",
+		},
+	},
+	{
+		id = "olympus",
+		index = 7,
+		name = "Mount Olympus",
+		unlockCost = 50_000_000_000_000,
+		minRebirths = 20,
+		center = Vector3.new(-520, 150, 0),
+		eggId = "olympus_egg",
+		theme = {
+			ground = Color3.fromRGB(240, 240, 232),
+			groundSide = Color3.fromRGB(210, 206, 196),
+			underside = Color3.fromRGB(170, 166, 156),
+			accent = Color3.fromRGB(255, 214, 90),
+			fog = Color3.fromRGB(255, 246, 220),
+			ambient = Color3.fromRGB(160, 150, 130),
+			sky = Color3.fromRGB(150, 200, 255),
+			clockTime = 12,
+			fogEnd = 1000,
+			atmosphereDensity = 0.3,
+			music = "music_olympus",
+		},
+	},
+	{
+		id = "apeiron",
+		index = 8,
+		name = "Apeiron Rift",
+		unlockCost = 46_000_000_000_000_000,
+		minRebirths = 46,
+		center = Vector3.new(-368, 200, -368),
+		eggId = "apeiron_egg",
+		theme = {
+			ground = Color3.fromRGB(20, 20, 24),
+			groundSide = Color3.fromRGB(12, 12, 16),
+			underside = Color3.fromRGB(6, 6, 8),
+			accent = Color3.fromRGB(255, 255, 255),
+			fog = Color3.fromRGB(10, 6, 20),
+			ambient = Color3.fromRGB(140, 140, 160),
+			sky = Color3.fromRGB(0, 0, 0),
+			clockTime = 0,
+			fogEnd = 800,
+			atmosphereDensity = 0.35,
+			music = "music_apeiron",
 		},
 	},
 }
@@ -165,6 +231,6 @@ return table.freeze({
 	HUB_ID = "hub",
 	HUB_CENTER = Vector3.new(0, 0, 0),
 	HUB_THEME = HUB_THEME,
-	ISLAND_RADIUS = 150, -- half-size of a world island top (studs)
+	ISLAND_RADIUS = 130, -- half-size of a world island top (studs)
 	HUB_RADIUS = 110,
 })

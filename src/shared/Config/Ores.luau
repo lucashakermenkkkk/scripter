@@ -1,5 +1,5 @@
 --!strict
--- The 30 ores. `weight` is the relative spawn weight inside the ore's world;
+-- The 48 ores (6 per world). `weight` is the relative spawn weight inside the ore's world;
 -- `hp` is damage needed to break a node; `value` is coins per ore before
 -- multipliers. Texture keys map to pixel-art files in assets/textures.
 
@@ -281,6 +281,226 @@ local list: { Ore } = {
 		40_000_000,
 		0.2,
 		rgb(8, 8, 12),
+		rgb(255, 255, 255),
+		true
+	),
+
+	-- Crystal Caverns
+	ore(
+		"quartz",
+		"Quartz",
+		"crystal",
+		"Common",
+		300_000,
+		320_000,
+		50,
+		rgb(220, 214, 240),
+		rgb(255, 255, 255)
+	),
+	ore(
+		"amethyst",
+		"Amethyst",
+		"crystal",
+		"Uncommon",
+		600_000,
+		850_000,
+		27,
+		rgb(110, 80, 150),
+		rgb(200, 120, 255),
+		true
+	),
+	ore(
+		"prism_shard",
+		"Prism Shard",
+		"crystal",
+		"Rare",
+		1_200_000,
+		2_300_000,
+		14,
+		rgb(90, 90, 130),
+		rgb(120, 255, 255),
+		true
+	),
+	ore(
+		"crystal_heart",
+		"Crystal Heart",
+		"crystal",
+		"Epic",
+		2_500_000,
+		6_400_000,
+		6.5,
+		rgb(80, 60, 120),
+		rgb(255, 90, 200),
+		true
+	),
+	ore(
+		"geode",
+		"Diamond Geode",
+		"crystal",
+		"Legendary",
+		6_000_000,
+		20_000_000,
+		2.3,
+		rgb(60, 50, 90),
+		rgb(230, 250, 255),
+		true
+	),
+	ore(
+		"prismatic_core",
+		"Prismatic Core",
+		"crystal",
+		"Secret",
+		30_000_000,
+		460_000_000,
+		0.2,
+		rgb(255, 255, 255),
+		rgb(255, 120, 255),
+		true
+	),
+
+	-- Mount Olympus
+	ore(
+		"marble",
+		"Marble",
+		"olympus",
+		"Common",
+		3_000_000,
+		3_800_000,
+		50,
+		rgb(240, 238, 230),
+		rgb(190, 186, 176)
+	),
+	ore(
+		"aurum",
+		"Olympian Gold",
+		"olympus",
+		"Uncommon",
+		6_000_000,
+		10_000_000,
+		27,
+		rgb(230, 226, 214),
+		rgb(255, 210, 60),
+		true
+	),
+	ore(
+		"orichalcum",
+		"Orichalcum",
+		"olympus",
+		"Rare",
+		12_000_000,
+		27_000_000,
+		14,
+		rgb(220, 214, 200),
+		rgb(255, 150, 70),
+		true
+	),
+	ore(
+		"adamantine",
+		"Adamantine",
+		"olympus",
+		"Epic",
+		25_000_000,
+		75_000_000,
+		6.5,
+		rgb(200, 196, 190),
+		rgb(120, 200, 255),
+		true
+	),
+	ore(
+		"ambrosia",
+		"Ambrosia Crystal",
+		"olympus",
+		"Legendary",
+		60_000_000,
+		240_000_000,
+		2.3,
+		rgb(210, 200, 180),
+		rgb(255, 240, 150),
+		true
+	),
+	ore(
+		"zeus_bolt",
+		"Zeus Bolt",
+		"olympus",
+		"Secret",
+		300_000_000,
+		5_000_000_000,
+		0.2,
+		rgb(60, 80, 160),
+		rgb(255, 255, 120),
+		true
+	),
+
+	-- Apeiron Rift
+	ore(
+		"chaos_shard",
+		"Chaos Shard",
+		"apeiron",
+		"Common",
+		30_000_000,
+		46_000_000,
+		50,
+		rgb(30, 26, 36),
+		rgb(200, 60, 255),
+		true
+	),
+	ore(
+		"aether",
+		"Aether Stone",
+		"apeiron",
+		"Uncommon",
+		60_000_000,
+		120_000_000,
+		27,
+		rgb(40, 40, 60),
+		rgb(160, 255, 255),
+		true
+	),
+	ore(
+		"primordium",
+		"Primordium",
+		"apeiron",
+		"Rare",
+		120_000_000,
+		330_000_000,
+		14,
+		rgb(26, 20, 30),
+		rgb(255, 160, 60),
+		true
+	),
+	ore(
+		"eternium",
+		"Eternium",
+		"apeiron",
+		"Epic",
+		250_000_000,
+		900_000_000,
+		6.5,
+		rgb(16, 16, 24),
+		rgb(255, 255, 255),
+		true
+	),
+	ore(
+		"infinitum",
+		"Infinitum",
+		"apeiron",
+		"Legendary",
+		600_000_000,
+		2_900_000_000,
+		2.3,
+		rgb(10, 10, 16),
+		rgb(255, 90, 160),
+		true
+	),
+	ore(
+		"apeiron_fragment",
+		"Apeiron Fragment",
+		"apeiron",
+		"Secret",
+		4_600_000_000,
+		46_000_000_000,
+		0.2,
+		rgb(0, 0, 0),
 		rgb(255, 255, 255),
 		true
 	),

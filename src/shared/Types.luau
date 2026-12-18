@@ -3,7 +3,7 @@
 -- (profile schema, replicated stats, remote payloads) is declared here so both
 -- sides agree by construction.
 
-export type RarityId = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Mythic" | "Secret"
+export type GradeId = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Mythic" | "Secret"
 export type Currency = "coins" | "gems"
 export type PotionId = "coins2x" | "luck2x" | "power2x"
 
@@ -11,7 +11,9 @@ export type PetInstance = {
 	uid: string,
 	petId: string,
 	tier: number, -- 0 normal, 1 golden, 2 rainbow
+	level: number, -- Greek rarity level 1..46 (base from species, raised by the Word Forge)
 	locked: boolean,
+	soulbound: boolean?, -- cannot be deleted, fused or traded (the unique pet)
 }
 
 export type QuestState = {
@@ -64,6 +66,13 @@ export type Profile = {
 	receipts: { string },
 	lastWorld: string,
 	firstJoin: number,
+	letters: { [string]: number }, -- Word Forge letter tiles
+	skills: { [string]: number }, -- skill node id -> level
+	respecs: number,
+	runes: { [string]: boolean }, -- found hidden runes (index as string)
+	secrets: { [string]: boolean },
+	bestForged: number, -- highest level ever inscribed
+	inscriptions: number,
 }
 
 -- Derived values the server computes and replicates (clients never compute
@@ -77,8 +86,45 @@ export type Stats = {
 	equipSlots: number,
 	storage: number,
 	luck: number,
+	gemMultiplier: number,
+	letterMultiplier: number,
+	critChance: number,
+	omni: number,
 	passes: { [string]: boolean },
 	indexBonus: number,
+	skillPoints: number,
+	skillPointsSpent: number,
+}
+
+-- Aggregated skill tree effects (see Formulas.skillEffects).
+export type SkillEffects = {
+	damage: number,
+	swing: number,
+	crit: number,
+	capacity: number,
+	doubleOre: number,
+	coins: number,
+	gems: number,
+	discount: number,
+	jackpot: number,
+	petBoost: number,
+	luck: number,
+	slots: number,
+	storage: number,
+	letters: number,
+	letterRefund: number,
+	forgeLevel: number,
+	all: number,
+}
+
+export type ForgeResult = {
+	ok: boolean,
+	message: string,
+	level: number?,
+	previousLevel: number?,
+	closeness: number?,
+	unique: boolean?,
+	resonance: boolean?,
 }
 
 export type ServerState = {
@@ -86,6 +132,7 @@ export type ServerState = {
 	eventEndsAt: number,
 	serverLuckEndsAt: number,
 	serverLuckBuyer: string?,
+	uniqueOwner: string?, -- display name of the unique pet's owner, if claimed
 }
 
 export type HatchResult = {

@@ -124,6 +124,36 @@ local pickaxes: { Pickaxe } = {
 		handle = rgb(255, 255, 255),
 		glow = true,
 	},
+	{
+		tier = 11,
+		name = "Prism Pickaxe",
+		power = 18_000,
+		speed = 4.1,
+		price = 1_200_000_000_000,
+		head = rgb(120, 255, 255),
+		handle = rgb(90, 60, 140),
+		glow = true,
+	},
+	{
+		tier = 12,
+		name = "Olympian Pickaxe",
+		power = 65_000,
+		speed = 4.3,
+		price = 300_000_000_000_000,
+		head = rgb(255, 214, 90),
+		handle = rgb(240, 240, 232),
+		glow = true,
+	},
+	{
+		tier = 13,
+		name = "Apeiron Pickaxe",
+		power = 250_000,
+		speed = 4.6,
+		price = 46_000_000_000_000_000,
+		head = rgb(255, 255, 255),
+		handle = rgb(10, 10, 16),
+		glow = true,
+	},
 }
 
 local backpacks: { Backpack } = {
@@ -142,6 +172,27 @@ local backpacks: { Backpack } = {
 		capacity = 100_000,
 		price = 10_000_000_000,
 		color = rgb(255, 255, 255),
+	},
+	{
+		tier = 11,
+		name = "Prism Pack",
+		capacity = 350_000,
+		price = 2_000_000_000_000,
+		color = rgb(120, 255, 255),
+	},
+	{
+		tier = 12,
+		name = "Olympus Pack",
+		capacity = 1_200_000,
+		price = 500_000_000_000_000,
+		color = rgb(255, 214, 90),
+	},
+	{
+		tier = 13,
+		name = "Apeiron Pack",
+		capacity = 4_600_000,
+		price = 46_000_000_000_000_000,
+		color = rgb(20, 20, 24),
 	},
 }
 

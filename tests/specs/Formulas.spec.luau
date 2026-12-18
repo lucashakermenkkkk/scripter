@@ -15,31 +15,52 @@ return function(t, Shim)
 
 		it("sums only equipped pets", function()
 			local pets = {
-				{ uid = "a", petId = "fox", tier = 0 },
-				{ uid = "b", petId = "fox", tier = 1 },
-				{ uid = "c", petId = "unicorn", tier = 0 },
+				{ uid = "a", petId = "fox", tier = 0, level = 5 },
+				{ uid = "b", petId = "fox", tier = 1, level = 5 },
+				{ uid = "c", petId = "unicorn", tier = 0, level = 9 },
 			}
-			expect(Formulas.totalPetBoost(pets, { "a", "b" })).toBeCloseTo(0.45 + 0.45 * 2.5)
-			expect(Formulas.totalPetBoost(pets, {})).toBe(0)
-			expect(Formulas.totalPetBoost(pets, { "missing" })).toBe(0)
+			expect(Formulas.totalPetBoost(pets, { "a", "b" }, 0, 0)).toBeCloseTo(0.45 + 0.45 * 2.5)
+			expect(Formulas.totalPetBoost(pets, {}, 0, 0)).toBe(0)
+			expect(Formulas.totalPetBoost(pets, { "missing" }, 0, 0)).toBe(0)
+		end)
+
+		it("grows pet boost with inscribed level, rebirths and skills", function()
+			local base = { uid = "a", petId = "bunny", tier = 0, level = 1 }
+			local inscribed = { uid = "b", petId = "bunny", tier = 0, level = 3 }
+			expect(Formulas.petBoost(base, 0, 0)).toBeCloseTo(0.1)
+			expect(Formulas.petBoost(inscribed, 0, 0)).toBeCloseTo(0.1 * 1.5 * 1.5)
+			expect(Formulas.petBoost(base, 10, 0)).toBeCloseTo(0.1 * 2)
+			expect(Formulas.petBoost(base, 0, 0.5)).toBeCloseTo(0.15)
+			-- A level below the species base never reduces the boost.
+			expect(Formulas.levelMultiplier("unicorn", 1)).toBe(1)
+		end)
+
+		it("applies the 10^46 omni multiplier of the unique pet", function()
+			local pets = {
+				{ uid = "u", petId = "pneumo", tier = 0, level = 46 },
+				{ uid = "b", petId = "bunny", tier = 0, level = 1 },
+			}
+			expect(Formulas.omniMultiplier(pets, { "b" })).toBe(1)
+			expect(Formulas.omniMultiplier(pets, { "u", "b" })).toBe(1e46)
+			expect(Formulas.bestPets(pets, 1, 0, 0)).toEqual({ "u" })
 		end)
 
 		it("picks the best pets for Equip Best", function()
 			local pets = {
-				{ uid = "a", petId = "bunny", tier = 0 },
-				{ uid = "b", petId = "unicorn", tier = 0 },
-				{ uid = "c", petId = "fox", tier = 2 },
-				{ uid = "d", petId = "kitty", tier = 0 },
+				{ uid = "a", petId = "bunny", tier = 0, level = 1 },
+				{ uid = "b", petId = "unicorn", tier = 0, level = 9 },
+				{ uid = "c", petId = "fox", tier = 2, level = 5 },
+				{ uid = "d", petId = "kitty", tier = 0, level = 3 },
 			}
-			expect(Formulas.bestPets(pets, 2)).toEqual({ "c", "b" })
-			expect(#Formulas.bestPets(pets, 10)).toBe(4)
+			expect(Formulas.bestPets(pets, 2, 0, 0)).toEqual({ "c", "b" })
+			expect(#Formulas.bestPets(pets, 10, 0, 0)).toBe(4)
 		end)
 
-		it("grants equip slots from rebirth milestones and the pass", function()
-			expect(Formulas.equipSlots(0, false)).toBe(3)
-			expect(Formulas.equipSlots(2, false)).toBe(4)
-			expect(Formulas.equipSlots(10, false)).toBe(6)
-			expect(Formulas.equipSlots(10, true)).toBe(9)
+		it("grants equip slots from rebirth milestones, skills and the pass", function()
+			expect(Formulas.equipSlots(0, false, 0)).toBe(3)
+			expect(Formulas.equipSlots(2, false, 0)).toBe(4)
+			expect(Formulas.equipSlots(10, false, 0)).toBe(6)
+			expect(Formulas.equipSlots(10, true, 3)).toBe(12)
 		end)
 
 		it("counts completed egg indexes", function()
@@ -63,6 +84,9 @@ return function(t, Shim)
 			goldenHour = false,
 			premium = false,
 			group = false,
+			skillCoins = 0,
+			skillAll = 0,
+			omni = 1,
 		}
 
 		it("is 1x for a fresh player", function()
@@ -86,18 +110,27 @@ return function(t, Shim)
 			expect(Formulas.sellValue({ not_an_ore = 99 }, 1)).toBe(0)
 		end)
 
-		it("scales damage with pets and potions", function()
-			expect(Formulas.damage(1, 0, false)).toBe(1)
-			expect(Formulas.damage(5, 1, false)).toBe(36)
-			expect(Formulas.damage(5, 1, true)).toBe(72)
-			expect(Formulas.damage(999, 0, false)).toBe(5000)
+		it("scales damage with pets, potions, skills and omni", function()
+			expect(Formulas.damage(1, 0, false, 0, 0, 1)).toBe(1)
+			expect(Formulas.damage(5, 1, false, 0, 0, 1)).toBe(36)
+			expect(Formulas.damage(5, 1, true, 0, 0, 1)).toBe(72)
+			expect(Formulas.damage(5, 1, false, 0.5, 0, 1)).toBe(54)
+			expect(Formulas.damage(999, 0, false, 0, 0, 1)).toBe(250_000)
+			expect(Formulas.damage(1, 0, false, 0, 0, 1e46)).toBe(1e46)
 		end)
 
-		it("grows rebirth cost exponentially", function()
+		it("adds +0.5x per rebirth and grows the cost exponentially", function()
 			expect(Formulas.rebirthCost(0)).toBe(50_000)
-			expect(Formulas.rebirthCost(1)).toBe(200_000)
+			expect(Formulas.rebirthCost(1)).toBe(125_000)
+			expect(Formulas.rebirthCost(2)).toBe(312_500)
+			expect(Formulas.rebirthMultiplier(1)).toBe(1.5)
 			expect(Formulas.rebirthMultiplier(4)).toBe(3)
 			expect(Formulas.rebirthGems(3)).toBe(55)
+		end)
+
+		it("pays x4.6 for a bag of exactly 46 ores", function()
+			expect(Formulas.luckySellMultiplier(46)).toBe(4.6)
+			expect(Formulas.luckySellMultiplier(45)).toBe(1)
 		end)
 
 		it("estimates income for coin products", function()
@@ -139,6 +172,7 @@ return function(t, Shim)
 			local normal = Formulas.hatchOdds("meadow_egg", 1)
 			local lucky = Formulas.hatchOdds("meadow_egg", 2)
 			expect(lucky[6].chance).toBeGreaterThan(normal[6].chance)
+			expect(lucky[3].chance).toBeGreaterThan(normal[3].chance)
 			expect(lucky[1].chance).toBeLessThan(normal[1].chance)
 		end)
 

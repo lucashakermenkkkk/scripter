@@ -11,14 +11,15 @@ return function(t, Shim)
 	local Shop = Shim.require("src/shared/Config/Shop.luau")
 	local Rewards = Shim.require("src/shared/Config/Rewards.luau")
 
-	it("has 30 ores, 6 per world, unique ids and valid rarities", function()
-		expect(#Ores.list).toBe(30)
+	it("has 48 ores, 6 per world, unique ids and valid grades", function()
+		expect(#Ores.list).toBe(48)
+		expect(#Worlds.list).toBe(8)
 		local seen = {}
 		for _, ore in Ores.list do
 			expect(seen[ore.id]).toBe(nil)
 			seen[ore.id] = true
 			expect(Worlds.byId[ore.world] ~= nil).toBeTruthy()
-			expect(Rarities.byId[ore.rarity] ~= nil).toBeTruthy()
+			expect(Rarities.gradeById[ore.rarity] ~= nil).toBeTruthy()
 			expect(ore.hp).toBeGreaterThan(0)
 			expect(ore.value).toBeGreaterThan(0)
 		end
@@ -45,15 +46,18 @@ return function(t, Shim)
 				expect(entry.weight).toBeGreaterThan(0)
 				inEgg[entry.petId] = true
 			end
-			if egg.world ~= "hub" then
+			if egg.world ~= "hub" and egg.world ~= "temple" then
 				expect(Worlds.byId[egg.world].eggId).toBe(egg.id)
 			end
 		end
 		for _, pet in Pets.list do
-			expect(inEgg[pet.id]).toBeTruthy()
-			expect(Rarities.byId[pet.rarity] ~= nil).toBeTruthy()
+			if pet.id ~= Pets.UNIQUE_PET and pet.id ~= Pets.RUNE_PET then
+				expect(inEgg[pet.id]).toBeTruthy()
+			end
+			expect(pet.level >= 1 and pet.level <= 46).toBeTruthy()
 		end
-		expect(#Pets.list).toBe(41)
+		expect(inEgg[Pets.UNIQUE_PET]).toBe(nil)
+		expect(#Pets.list).toBe(89)
 	end)
 
 	it("sorts pets inside each egg from most to least common", function()
@@ -90,6 +94,42 @@ return function(t, Shim)
 			end
 		end
 		expect(#Rewards.daily).toBe(7)
+	end)
+
+	it("has 46 distinct Greek rarity levels with Apeiron on top", function()
+		expect(#Rarities.levels).toBe(46)
+		local names = {}
+		for _, level in Rarities.levels do
+			expect(names[level.name]).toBe(nil)
+			names[level.name] = true
+		end
+		expect(Rarities.level(46).name).toBe("Apeiron")
+		expect(Rarities.level(24).name).toBe("Omega")
+		expect(Rarities.level(999).name).toBe("Apeiron")
+	end)
+
+	it("reserves level 46 for the one unique, soulbound pet", function()
+		local unique = Pets.byId[Pets.UNIQUE_PET]
+		expect(unique.name).toBe("Pneumoultramicroscopicossilicovulcanoconiótico")
+		expect(unique.level).toBe(46)
+		expect(unique.soulbound).toBe(true)
+		expect(unique.omni).toBe(1e46)
+		for _, pet in Pets.list do
+			if pet.id ~= Pets.UNIQUE_PET then
+				expect(pet.level < 46).toBeTruthy()
+			end
+		end
+	end)
+
+	it("only lets rebirth eggs require rebirths", function()
+		local rebirthEggs = 0
+		for _, egg in Eggs.list do
+			if egg.minRebirths > 0 then
+				rebirthEggs += 1
+				expect(egg.world).toBe("temple")
+			end
+		end
+		expect(rebirthEggs).toBe(5)
 	end)
 
 	it("has unique pass and product keys", function()

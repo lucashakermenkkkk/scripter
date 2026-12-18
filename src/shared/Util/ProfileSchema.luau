@@ -4,6 +4,7 @@
 
 local Config = script.Parent.Parent.Config
 local Game = require(Config.Game)
+local Pets = require(Config.Pets)
 local Types = require(script.Parent.Parent.Types)
 
 type Profile = Types.Profile
@@ -52,6 +53,13 @@ function ProfileSchema.default(now: number): Profile
 		receipts = {},
 		lastWorld = "meadow",
 		firstJoin = now,
+		letters = {},
+		skills = {},
+		respecs = 0,
+		runes = {},
+		secrets = {},
+		bestForged = 0,
+		inscriptions = 0,
 	}
 end
 
@@ -63,7 +71,14 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 		if typeof(data.petList) == "table" then
 			data.pets = {}
 			for i, petId in data.petList do
-				table.insert(data.pets, { uid = "m" .. i, petId = petId, tier = 0, locked = false })
+				local def = Pets.byId[petId]
+				table.insert(data.pets, {
+					uid = "m" .. i,
+					petId = petId,
+					tier = 0,
+					level = if def then def.level else 1,
+					locked = false,
+				})
 			end
 			data.petSeq = #data.petList
 			data.petList = nil
@@ -135,6 +150,31 @@ function ProfileSchema.reconcile(data: any, now: number): Profile
 		count += safe
 	end
 	migrated.oreCount = count
+	-- Drop pets whose species no longer exists; fill per-pet fields added later.
+	local pets = {}
+	for _, pet in migrated.pets do
+		local def = if typeof(pet) == "table" then Pets.byId[pet.petId] else nil
+		if def then
+			pet.tier = math.clamp(math.floor(finite(pet.tier, 0)), 0, Pets.MAX_TIER)
+			pet.level = math.clamp(math.floor(finite(pet.level, def.level)), 1, 46)
+			pet.locked = pet.locked == true
+			pet.soulbound = def.soulbound == true or pet.soulbound == true
+			table.insert(pets, pet)
+		end
+	end
+	migrated.pets = pets
+	-- Equipped uids must point at owned pets.
+	local owned: { [string]: boolean } = {}
+	for _, pet in pets do
+		owned[pet.uid] = true
+	end
+	local equipped = {}
+	for _, uid in migrated.equipped do
+		if owned[uid] and not table.find(equipped, uid) then
+			table.insert(equipped, uid)
+		end
+	end
+	migrated.equipped = equipped
 	-- Cap receipt history so the profile never grows unbounded.
 	while #migrated.receipts > 50 do
 		table.remove(migrated.receipts, 1)

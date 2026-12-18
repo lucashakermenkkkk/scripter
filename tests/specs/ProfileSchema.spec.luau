@@ -7,7 +7,7 @@ return function(t, Shim)
 		local a = ProfileSchema.default(100)
 		local b = ProfileSchema.default(100)
 		a.ores.stone = 5
-		table.insert(a.pets, { uid = "1", petId = "bunny", tier = 0, locked = false })
+		table.insert(a.pets, { uid = "1", petId = "bunny", tier = 0, level = 1, locked = false })
 		expect(b.ores.stone).toBe(nil)
 		expect(#b.pets).toBe(0)
 		expect(a.worlds.meadow).toBe(true)
@@ -61,5 +61,20 @@ return function(t, Shim)
 		local profile = ProfileSchema.reconcile(data, 0)
 		expect(#profile.receipts).toBe(50)
 		expect(profile.receipts[50]).toBe("80")
+	end)
+
+	it("drops unknown pets, fills levels and repairs equipped uids", function()
+		local data = ProfileSchema.default(0)
+		data.pets = {
+			{ uid = "1", petId = "fox", tier = 0, locked = false },
+			{ uid = "2", petId = "deleted_species", tier = 0, level = 3, locked = false },
+			{ uid = "3", petId = "pneumo", tier = 0, level = 46, locked = false },
+		}
+		data.equipped = { "1", "2", "1", "999" }
+		local profile = ProfileSchema.reconcile(data, 0)
+		expect(#profile.pets).toBe(2)
+		expect(profile.pets[1].level).toBe(5)
+		expect(profile.pets[2].soulbound).toBe(true)
+		expect(profile.equipped).toEqual({ "1" })
 	end)
 end
