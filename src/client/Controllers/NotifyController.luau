@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
@@ -161,8 +162,25 @@ local function refreshBanner()
 	end
 end
 
+-- Gold [VIP] prefix in chat for owners of the VIP pass (server sets the
+-- "VIP" player attribute). pcall: some chat setups reject the callback.
+local function installChatTags()
+	pcall(function()
+		TextChatService.OnIncomingMessage = function(message: TextChatMessage)
+			local properties = Instance.new("TextChatMessageProperties")
+			local source = message.TextSource
+			local speaker = if source then Players:GetPlayerByUserId(source.UserId) else nil
+			if speaker and speaker:GetAttribute("VIP") then
+				properties.PrefixText = `<font color="#FFD23C">[VIP]</font> {message.PrefixText}`
+			end
+			return properties
+		end
+	end)
+end
+
 function NotifyController.init()
 	Toast.handler = NotifyController.toast
+	installChatTags()
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	gui = Kit.new("ScreenGui", {
 		Name = "Notifications",

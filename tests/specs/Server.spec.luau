@@ -354,6 +354,16 @@ return function(t, Shim)
 		expect(ok3).toBe(false)
 	end)
 
+	it("flags VIP owners for the chat tag (Studio-simulated pass)", function()
+		expect(alice:GetAttribute("VIP")).toBe(nil)
+		StatsService.refresh(alice)
+		local before = StatsService.get(alice).coinMultiplier
+		Engine.fire(alice, "AdminCommand", "simulate", "vip")
+		expect(alice:GetAttribute("VIP")).toBe(true)
+		StatsService.refresh(alice)
+		expect(StatsService.get(alice).coinMultiplier > before).toBe(true) -- +25% VIP coins
+	end)
+
 	it("saves on leave (serializable, lock released) and restores on rejoin", function()
 		local coins = profile(alice).coins
 		local pets = #profile(alice).pets

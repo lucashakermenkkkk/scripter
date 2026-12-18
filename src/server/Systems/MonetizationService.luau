@@ -76,6 +76,11 @@ function MonetizationService.registerProduct(kind: string, handler: ProductHandl
 	handlers[kind] = handler
 end
 
+-- Replicated flags other clients need (the VIP chat tag).
+local function refreshAttributes(player: Player)
+	player:SetAttribute("VIP", if MonetizationService.owns(player, "vip") then true else nil)
+end
+
 -- Studio-only purchase simulation for passes/products whose id is still 0.
 function MonetizationService.simulate(player: Player, key: string): boolean
 	if not RunService:IsStudio() then
@@ -86,6 +91,7 @@ function MonetizationService.simulate(player: Player, key: string): boolean
 		local grants = studioGrants[player] or {}
 		grants[key] = true
 		studioGrants[player] = grants
+		refreshAttributes(player)
 		Bus.StatsDirty:Fire(player)
 		Remote.notify(player, `[Studio] Simulated pass: {pass.name}`, "success")
 		return true
@@ -128,6 +134,7 @@ local function loadPlayer(player: Player)
 	-- Fail closed: if the policy can't be read, treat paid random items as restricted.
 	paidRandomRestricted[player] = not ok or (policy :: any).ArePaidRandomItemsRestricted == true
 
+	refreshAttributes(player)
 	Bus.StatsDirty:Fire(player)
 end
 
@@ -195,6 +202,7 @@ function MonetizationService.start()
 		local cache = owned[player] or {}
 		cache[key] = true
 		owned[player] = cache
+		refreshAttributes(player)
 		local pass = Shop.passByKey[key]
 		Remote.notify(player, `Thank you! {pass.name} unlocked!`, "rare")
 		Telemetry.custom(player, "pass_" .. key, pass.robux)
