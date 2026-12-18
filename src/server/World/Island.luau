@@ -100,6 +100,9 @@ function Island.build(params: Params): Model
 				columnTop = -TOP - DIRT
 			end
 			local columnHeight = depth - (if edge then DIRT else 0)
+			if columnHeight < 0.5 then
+				continue
+			end
 			local column = Voxel.block({
 				name = "Rock",
 				size = Vector3.new(CELL, columnHeight, CELL),

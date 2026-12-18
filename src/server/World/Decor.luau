@@ -67,18 +67,17 @@ end
 local function flower(parent: Instance, cf: CFrame, rng: Random, _theme: Theme)
 	local colors = { rgb(255, 90, 110), rgb(255, 220, 70), rgb(160, 120, 255), rgb(255, 255, 255) }
 	local m = Voxel.model("Flower", parent)
+	-- flowers snap to a 0.9-stud grid (heads are 0.8) so they never overlap
+	local used: { [number]: boolean } = {}
 	for _ = 1, rng:NextInteger(3, 6) do
-		local x, z = rng:NextNumber(-2.5, 2.5), rng:NextNumber(-2.5, 2.5)
-		blk(m, cf, Vector3.new(0.3, 1, 0.3), Vector3.new(x, 0.5, z), LEAF_DARK, nil, false)
-		blk(
-			m,
-			cf,
-			Vector3.new(0.8, 0.8, 0.8),
-			Vector3.new(x, 1.3, z),
-			colors[rng:NextInteger(1, #colors)],
-			nil,
-			false
-		)
+		local cx, cz = rng:NextInteger(-3, 3), rng:NextInteger(-3, 3)
+		local color = colors[rng:NextInteger(1, #colors)]
+		if not used[cx * 16 + cz] then
+			used[cx * 16 + cz] = true
+			local x, z = cx * 0.9, cz * 0.9
+			blk(m, cf, Vector3.new(0.3, 1, 0.3), Vector3.new(x, 0.5, z), LEAF_DARK, nil, false)
+			blk(m, cf, Vector3.new(0.8, 0.8, 0.8), Vector3.new(x, 1.4, z), color, nil, false)
+		end
 	end
 end
 
@@ -86,7 +85,7 @@ local function bush(parent: Instance, cf: CFrame, rng: Random, _theme: Theme)
 	local m = Voxel.model("Bush", parent)
 	local s = rng:NextNumber(2.5, 4)
 	blk(m, cf, Vector3.new(s, s * 0.7, s), Vector3.new(0, s * 0.35, 0), LEAF_DARK)
-	blk(m, cf, Vector3.new(s * 0.7, s * 0.5, s * 0.7), Vector3.new(0.4, s * 0.85, 0.2), LEAF)
+	blk(m, cf, Vector3.new(s * 0.7, s * 0.5, s * 0.7), Vector3.new(s * 0.08, s * 0.85, s * 0.04), LEAF)
 end
 
 local function rock(parent: Instance, cf: CFrame, rng: Random, theme: Theme)
@@ -98,7 +97,7 @@ local function rock(parent: Instance, cf: CFrame, rng: Random, theme: Theme)
 		m,
 		cf,
 		Vector3.new(s * 0.8, s * 0.6, s * 0.8),
-		Vector3.new(s * 0.3, s * 1.2, 0),
+		Vector3.new(s * 0.25, s * 1.2, 0), -- stays inside the base's side planes
 		Voxel.shade(base, 1.12)
 	)
 end
@@ -202,10 +201,12 @@ end
 
 local function basalt(parent: Instance, cf: CFrame, rng: Random, theme: Theme)
 	local m = Voxel.model("Basalt", parent)
-	for _ = 1, rng:NextInteger(2, 4) do
+	-- columns stand in separate 3.6-stud slots (max width 3.4): no overlaps
+	local slots = { { -1.8, -1.8 }, { 1.8, -1.8 }, { -1.8, 1.8 }, { 1.8, 1.8 } }
+	for i = 1, rng:NextInteger(2, 4) do
 		local w = rng:NextNumber(2, 3.4)
 		local h = rng:NextNumber(4, 12)
-		local x, z = rng:NextNumber(-3, 3), rng:NextNumber(-3, 3)
+		local x, z = slots[i][1], slots[i][2]
 		blk(
 			m,
 			cf,
@@ -348,11 +349,11 @@ local function column(parent: Instance, cf: CFrame, rng: Random, _theme: Theme)
 	local m = Voxel.model("Column", parent)
 	local broken = rng:NextNumber() < 0.4
 	local h = if broken then rng:NextNumber(3, 7) else rng:NextNumber(10, 14)
-	blk(m, cf, Vector3.new(3.6, 1, 3.6), Vector3.new(0, 0.5, 0), MARBLE)
-	blk(m, cf, Vector3.new(2.4, h, 2.4), Vector3.new(0, 1 + h / 2, 0), WHITE)
+	blk(m, cf, Vector3.new(3.6, 1.1, 3.6), Vector3.new(0, 0.55, 0), MARBLE)
+	blk(m, cf, Vector3.new(2.4, h, 2.4), Vector3.new(0, 1.1 + h / 2, 0), WHITE)
 	if not broken then
-		blk(m, cf, Vector3.new(3.8, 1, 3.8), Vector3.new(0, 1.5 + h, 0), MARBLE)
-		blk(m, cf, Vector3.new(4, 0.4, 4), Vector3.new(0, 2.2 + h, 0), GOLD)
+		blk(m, cf, Vector3.new(3.8, 1, 3.8), Vector3.new(0, 1.6 + h, 0), MARBLE)
+		blk(m, cf, Vector3.new(4, 0.4, 4), Vector3.new(0, 2.3 + h, 0), GOLD)
 	else
 		blk(m, cf, Vector3.new(2.4, 2.4, 5), Vector3.new(3, 1.2, 1), WHITE)
 	end
@@ -413,14 +414,12 @@ end
 local function glitch(parent: Instance, cf: CFrame, rng: Random, _theme: Theme)
 	local m = Voxel.model("Glitch", parent)
 	local colors = { rgb(255, 0, 90), rgb(0, 255, 200), rgb(255, 255, 255), rgb(120, 0, 255) }
-	for _ = 1, rng:NextInteger(5, 9) do
-		neon(
-			m,
-			cf,
-			Vector3.new(rng:NextNumber(0.4, 2.4), rng:NextNumber(0.2, 0.6), 0.2),
-			Vector3.new(rng:NextNumber(-3, 3), rng:NextNumber(1, 7), rng:NextNumber(-1, 1)),
-			colors[rng:NextInteger(1, #colors)]
-		)
+	for i = 1, rng:NextInteger(5, 9) do
+		local size = Vector3.new(rng:NextNumber(0.4, 2.4), rng:NextNumber(0.2, 0.6), 0.2)
+		local x, y = rng:NextNumber(-3, 3), rng:NextNumber(1, 7)
+		-- each bar gets its own depth layer (0.25 apart) so no two share a plane
+		local z = -1 + (i - 1) * 0.25 + rng:NextNumber(-1, 1) * 0.02
+		neon(m, cf, size, Vector3.new(x, y, z), colors[rng:NextInteger(1, #colors)])
 	end
 end
 

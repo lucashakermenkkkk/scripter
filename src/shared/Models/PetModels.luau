@@ -90,8 +90,8 @@ local function eyes(b: Builder, y: number, z: number, spacing: number, size: num
 		add(b, Vector3.new(size, size * 1.2, 0.12), Vector3.new(side * spacing, y, z), "eye")
 		add(
 			b,
-			Vector3.new(size * 0.4, size * 0.4, 0.13),
-			Vector3.new(side * spacing + size * 0.18, y + size * 0.25, z - 0.01),
+			Vector3.new(size * 0.4, size * 0.4, 0.12),
+			Vector3.new(side * spacing + size * 0.18, y + size * 0.25, z - 0.05),
 			"white"
 		)
 	end
@@ -105,18 +105,18 @@ local function ears(b: Builder, kind: string?, headTop: number, headZ: number, s
 		local x = side * spread
 		if kind == "pointy" then
 			add(b, Vector3.new(0.45, 0.5, 0.25), Vector3.new(x, headTop + 0.25, headZ), "primary")
-			add(b, Vector3.new(0.22, 0.3, 0.26), Vector3.new(x, headTop + 0.62, headZ), "secondary")
+			add(b, Vector3.new(0.22, 0.3, 0.2), Vector3.new(x, headTop + 0.65, headZ), "secondary")
 		elseif kind == "long" then
 			add(b, Vector3.new(0.35, 1.3, 0.25), Vector3.new(x, headTop + 0.65, headZ), "primary")
-			add(b, Vector3.new(0.18, 0.9, 0.26), Vector3.new(x, headTop + 0.65, headZ - 0.01), "secondary")
+			add(b, Vector3.new(0.18, 0.9, 0.25), Vector3.new(x, headTop + 0.65, headZ - 0.06), "secondary")
 		elseif kind == "floppy" then
 			add(b, Vector3.new(0.3, 0.9, 0.5), Vector3.new(x * 1.25, headTop - 0.35, headZ), "secondary")
 		elseif kind == "big" then
 			add(b, Vector3.new(0.7, 0.9, 0.2), Vector3.new(x * 1.1, headTop + 0.45, headZ), "primary")
 			add(
 				b,
-				Vector3.new(0.4, 0.6, 0.21),
-				Vector3.new(x * 1.1, headTop + 0.45, headZ - 0.01),
+				Vector3.new(0.4, 0.6, 0.2),
+				Vector3.new(x * 1.1, headTop + 0.45, headZ - 0.05),
 				"secondary"
 			)
 		elseif kind == "tufts" then
@@ -131,7 +131,7 @@ local function tail(b: Builder, kind: string?, y: number, z: number)
 	end
 	if kind == "thin" then
 		add(b, Vector3.new(0.25, 0.25, 0.9), Vector3.new(0, y + 0.2, z + 0.45), "primary")
-		add(b, Vector3.new(0.25, 0.6, 0.25), Vector3.new(0, y + 0.55, z + 0.85), "primary")
+		add(b, Vector3.new(0.21, 0.6, 0.21), Vector3.new(0, y + 0.55, z + 0.85), "primary")
 	elseif kind == "fluffy" then
 		add(b, Vector3.new(0.7, 0.7, 1.0), Vector3.new(0, y + 0.3, z + 0.55), "primary")
 		add(b, Vector3.new(0.5, 0.5, 0.4), Vector3.new(0, y + 0.45, z + 1.15), "secondary")
@@ -149,8 +149,8 @@ local function tail(b: Builder, kind: string?, y: number, z: number)
 		fire.Parent = flame
 	elseif kind == "stinger" then
 		add(b, Vector3.new(0.35, 0.35, 0.8), Vector3.new(0, y + 0.2, z + 0.4), "primary")
-		add(b, Vector3.new(0.35, 0.8, 0.35), Vector3.new(0, y + 0.7, z + 0.8), "primary")
-		add(b, Vector3.new(0.3, 0.3, 0.5), Vector3.new(0, y + 1.15, z + 0.55), "accent")
+		add(b, Vector3.new(0.31, 0.8, 0.31), Vector3.new(0, y + 0.7, z + 0.8), "primary")
+		add(b, Vector3.new(0.26, 0.3, 0.5), Vector3.new(0, y + 1.15, z + 0.55), "accent")
 	end
 end
 
@@ -186,14 +186,14 @@ local function headwear(b: Builder, top: number, z: number, width: number)
 		for _, side in { -1, 1 } do
 			add(
 				b,
-				Vector3.new(0.25, 0.5, 0.25),
-				Vector3.new(side * width * 0.35, top + 0.25, z + 0.1),
+				Vector3.new(0.22, 0.5, 0.22),
+				Vector3.new(side * width * 0.35, top + 0.3, z + 0.17),
 				"accent"
 			)
 			add(
 				b,
-				Vector3.new(0.2, 0.3, 0.35),
-				Vector3.new(side * width * 0.42, top + 0.55, z + 0.25),
+				Vector3.new(0.17, 0.3, 0.33),
+				Vector3.new(side * width * 0.42, top + 0.62, z + 0.3),
 				"accent"
 			)
 		end
@@ -234,7 +234,7 @@ local function headwear(b: Builder, top: number, z: number, width: number)
 			local piece = add(
 				b,
 				Vector3.new(0.22, 0.12, 0.22),
-				Vector3.new(math.cos(angle) * radius, top + 0.7, z + math.sin(angle) * radius),
+				Vector3.new(math.cos(angle) * radius, top + 0.9, z + math.sin(angle) * radius),
 				"accent"
 			)
 			piece.Color = Color3.fromRGB(255, 240, 120)
@@ -243,7 +243,7 @@ local function headwear(b: Builder, top: number, z: number, width: number)
 	end
 	if look.mane then
 		add(b, Vector3.new(width * 0.5, 0.35, width * 0.9), Vector3.new(0, top + 0.12, z + 0.2), "secondary")
-		add(b, Vector3.new(width * 0.5, 0.8, 0.35), Vector3.new(0, top - 0.3, z + width * 0.55), "secondary")
+		add(b, Vector3.new(width * 0.46, 0.8, 0.35), Vector3.new(0, top - 0.3, z + width * 0.55), "secondary")
 	end
 end
 
@@ -344,8 +344,8 @@ end
 local function bug(b: Builder)
 	local look = b.look
 	add(b, Vector3.new(2.0, 0.9, 2.4), Vector3.new(0, 0, 0.2), "primary")
-	add(b, Vector3.new(1.6, 0.25, 2.0), Vector3.new(0, 0.55, 0.2), "secondary")
-	add(b, Vector3.new(0.1, 0.27, 2.0), Vector3.new(0, 0.56, 0.2), "ink")
+	add(b, Vector3.new(1.6, 0.25, 1.9), Vector3.new(0, 0.55, 0.2), "secondary")
+	add(b, Vector3.new(0.1, 0.27, 1.98), Vector3.new(0, 0.56, 0.2), "ink")
 	add(b, Vector3.new(1.2, 0.8, 0.9), Vector3.new(0, 0.1, -1.35), "primary")
 	eyes(b, 0.25, -1.81, 0.35, 0.25)
 	for _, side in { -1, 1 } do
@@ -355,7 +355,7 @@ local function bug(b: Builder)
 		end
 		if look.pincers then
 			add(b, Vector3.new(0.35, 0.35, 0.9), Vector3.new(side * 0.6, 0, -2.1), "primary")
-			add(b, Vector3.new(0.5, 0.35, 0.3), Vector3.new(side * 0.45, 0, -2.6), "accent")
+			add(b, Vector3.new(0.5, 0.42, 0.3), Vector3.new(side * 0.45, 0, -2.6), "accent")
 		end
 	end
 	headwear(b, 0.5, -1.35, 1.2)
@@ -383,7 +383,7 @@ end
 local function humanoid(b: Builder)
 	local look = b.look
 	add(b, Vector3.new(1.5, 1.4, 0.9), Vector3.new(0, 0, 0), "primary")
-	add(b, Vector3.new(1.0, 0.6, 0.92), Vector3.new(0, -0.2, 0), "secondary")
+	add(b, Vector3.new(1.0, 0.6, 1.0), Vector3.new(0, -0.2, 0), "secondary")
 	add(b, Vector3.new(1.4, 1.3, 1.2), Vector3.new(0, 1.35, 0), "primary")
 	add(b, Vector3.new(1.0, 0.7, 0.12), Vector3.new(0, 1.25, -0.6), "secondary")
 	eyes(b, 1.4, -0.66, 0.3, 0.26)
@@ -399,12 +399,12 @@ end
 local function bat(b: Builder)
 	local look = b.look
 	add(b, Vector3.new(1.4, 1.4, 1.3), Vector3.new(0, 0, 0), "primary")
-	add(b, Vector3.new(0.9, 0.7, 0.1), Vector3.new(0, -0.15, -0.66), "secondary")
+	add(b, Vector3.new(1.0, 0.7, 0.1), Vector3.new(0, -0.15, -0.66), "secondary")
 	eyes(b, 0.25, -0.67, 0.32, 0.26)
 	ears(b, look.ears or "pointy", 0.7, 0, 0.4)
 	wings(b, "bat", 0.0, 0.0, 0.7)
 	for _, x in { -0.3, 0.3 } do
-		add(b, Vector3.new(0.12, 0.25, 0.08), Vector3.new(x, -0.45, -0.67), "white")
+		add(b, Vector3.new(0.12, 0.25, 0.08), Vector3.new(x, -0.45, -0.7), "white")
 	end
 	headwear(b, 0.7, 0, 1.4)
 end

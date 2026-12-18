@@ -297,7 +297,7 @@ local function buildHub(folder: Folder, anchors: Anchors, runeRng: Random, nextR
 	for _, spec in
 		{
 			{ Vector3.new(6, 2, 6), Vector3.new(0, 1, 0), Color3.fromRGB(96, 92, 110) },
-			{ Vector3.new(1.4, 14, 1.4), Vector3.new(0, 9, 0), Color3.fromRGB(150, 104, 62) },
+			{ Vector3.new(1.4, 13, 1.4), Vector3.new(0, 8.5, 0), Color3.fromRGB(150, 104, 62) },
 			{ Vector3.new(10, 2, 2), Vector3.new(0, 15, 0), Color3.fromRGB(120, 230, 255) },
 			{ Vector3.new(2, 2, 2), Vector3.new(-5.6, 14, 0), Color3.fromRGB(120, 230, 255) },
 			{ Vector3.new(2, 2, 2), Vector3.new(5.6, 14, 0), Color3.fromRGB(120, 230, 255) },

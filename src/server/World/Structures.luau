@@ -102,7 +102,7 @@ function Structures.sellPad(parent: Instance, cf: CFrame, zone: string): Part
 	-- coin booth
 	blk(m, cf, Vector3.new(1.2, 10, 1.2), Vector3.new(-8.6, 5, -8.6), INK)
 	blk(m, cf, Vector3.new(1.2, 10, 1.2), Vector3.new(8.6, 5, -8.6), INK)
-	local banner = blk(m, cf, Vector3.new(18.4, 3, 1), Vector3.new(0, 10.5, -8.6), rgb(255, 196, 40))
+	local banner = blk(m, cf, Vector3.new(18, 3, 1), Vector3.new(0, 10.5, -8.6), rgb(255, 196, 40))
 	Voxel.surfaceText(banner, Enum.NormalId.Front, "$ SELL ORES $", INK)
 	Voxel.surfaceText(banner, Enum.NormalId.Back, "$ SELL ORES $", INK)
 	local coin = Voxel.block({
@@ -149,8 +149,8 @@ function Structures.shop(
 	blk(m, cf, Vector3.new(18, 0.6, 12), Vector3.new(0, 0.3, 0), WOOD_DARK)
 	local counter = blk(m, cf, Vector3.new(14, 4, 3), Vector3.new(0, 2.6, -3), WOOD)
 	blk(m, cf, Vector3.new(14.4, 0.6, 3.4), Vector3.new(0, 4.9, -3), WOOD_DARK)
-	blk(m, cf, Vector3.new(16, 12, 1), Vector3.new(0, 6.6, 5), WOOD_DARK)
-	for _, x in { -7.5, 7.5 } do
+	blk(m, cf, Vector3.new(15.8, 12, 1), Vector3.new(0, 6.6, 5), WOOD_DARK)
+	for _, x in { -7.4, 7.4 } do
 		blk(m, cf, Vector3.new(1, 12, 1), Vector3.new(x, 6.6, -4.5), WOOD_DARK)
 	end
 	-- striped awning
@@ -237,7 +237,7 @@ function Structures.portal(
 		local cap = blk(m, cf, Vector3.new(4, 1.4, 4), Vector3.new(x, 17.7, 0), color, Enum.Material.Neon)
 		Voxel.light(cap, color, 10, 1)
 	end
-	blk(m, cf, Vector3.new(20, 3, 3.4), Vector3.new(0, 19.6, 0), STONE)
+	blk(m, cf, Vector3.new(19.6, 3, 3.4), Vector3.new(0, 19.6, 0), STONE)
 	blk(m, cf, Vector3.new(14, 1, 3.6), Vector3.new(0, 21.6, 0), STONE_DARK)
 	local field = Voxel.block({
 		name = "PortalField",
