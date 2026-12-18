@@ -1,0 +1,81 @@
+--!strict
+-- Voxel egg: stacked square layers form a chunky egg silhouette with pixel
+-- spots. Used on egg stands (server) and in the hatch animation (client).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Eggs = require(ReplicatedStorage.Shared.Config.Eggs)
+local Voxel = require(script.Parent.Voxel)
+
+local EggModels = {}
+
+-- (height offset, width) for each layer, bottom to top.
+local LAYERS = {
+	{ 0.0, 2.0 },
+	{ 0.7, 2.6 },
+	{ 1.4, 2.9 },
+	{ 2.1, 2.9 },
+	{ 2.8, 2.6 },
+	{ 3.5, 2.1 },
+	{ 4.1, 1.3 },
+}
+local LAYER_HEIGHT = 0.72
+
+function EggModels.build(egg: Eggs.Egg, scale: number?): Model
+	local s = scale or 1
+	local model = Voxel.model(egg.name)
+	local root = Voxel.block({
+		name = "Root",
+		size = Vector3.new(1, 1, 1) * s,
+		cframe = CFrame.new(0, 2.2 * s, 0),
+		color = egg.shell,
+		transparency = 1,
+		canCollide = false,
+		parent = model,
+	})
+	model.PrimaryPart = root
+
+	for index, layer in LAYERS do
+		local y, width = layer[1] * s, layer[2] * s
+		Voxel.block({
+			name = "Shell" .. index,
+			size = Vector3.new(width, LAYER_HEIGHT * s, width),
+			cframe = CFrame.new(0, y + LAYER_HEIGHT * s / 2, 0),
+			color = egg.shell,
+			parent = model,
+		})
+	end
+
+	-- Spots on the four sides, alternating rows.
+	local spots = {
+		{ 1.0, 1, 0.35 },
+		{ 1.0, -1, -0.25 },
+		{ 2.2, 1, -0.4 },
+		{ 2.2, -1, 0.3 },
+		{ 3.1, 1, 0.1 },
+		{ 3.1, -1, -0.1 },
+	}
+	for index, spot in spots do
+		local y, side, offset = spot[1] * s, spot[2], spot[3] * s
+		local width = (if y < 2 * s then 2.9 else 2.6) * s
+		local onX = index % 2 == 0
+		local position = if onX
+			then Vector3.new(side * width / 2, y, offset)
+			else Vector3.new(offset, y, side * width / 2)
+		Voxel.block({
+			name = "Spot",
+			size = Vector3.new(0.55, 0.55, 0.55) * s,
+			cframe = CFrame.new(position),
+			color = egg.spots,
+			canCollide = false,
+			parent = model,
+		})
+	end
+
+	if egg.paidRandom or egg.minRebirths > 0 then
+		Voxel.sparkles(root, egg.spots, 5)
+	end
+	return model
+end
+
+return EggModels

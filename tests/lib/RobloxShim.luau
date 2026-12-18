@@ -89,6 +89,82 @@ end
 
 local shimRequire
 
+-- ── Instance support ─────────────────────────────────────────────────────
+-- Lune's roblox library gives real Instances whose property names are
+-- validated against the Roblox reflection database, so world/model builders
+-- can run headless. A few engine methods Lune lacks are implemented here.
+
+local function modelPivot(model): any
+	local primary = model.PrimaryPart
+	if primary then
+		return primary.CFrame
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			return d.CFrame
+		end
+	end
+	return roblox.CFrame.new()
+end
+
+roblox.implementMethod("Model", "GetPivot", function(model)
+	return modelPivot(model)
+end)
+roblox.implementMethod("Model", "PivotTo", function(model, target)
+	local delta = target * modelPivot(model):Inverse()
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CFrame = delta * d.CFrame
+		end
+	end
+end)
+roblox.implementMethod("Model", "ScaleTo", function(model, factor)
+	local pivot = modelPivot(model)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local relative = pivot:ToObjectSpace(d.CFrame)
+			d.Size = d.Size * factor
+			d.CFrame = pivot * (relative - relative.Position + relative.Position * factor)
+		end
+	end
+end)
+
+-- Deterministic stand-in for Roblox's Random (xorshift; not bit-identical).
+local RandomShim = {}
+RandomShim.__index = RandomShim
+function RandomShim.new(seed: number?)
+	local state = math.floor(seed or os.clock() * 1e6) % 2147483647
+	if state <= 0 then
+		state += 2147483646
+	end
+	return setmetatable({ state = state }, RandomShim)
+end
+function RandomShim:_next(): number
+	self.state = (self.state * 48271) % 2147483647
+	return self.state / 2147483647
+end
+function RandomShim:NextNumber(min: number?, max: number?): number
+	local lo, hi = min or 0, max or 1
+	return lo + (hi - lo) * self:_next()
+end
+function RandomShim:NextInteger(min: number, max: number): number
+	return math.min(max, min + math.floor((max - min + 1) * self:_next()))
+end
+
+local dataModel = roblox.Instance.new("DataModel")
+local replicatedProxy
+
+local game = setmetatable({}, {
+	__index = {
+		GetService = function(_, name: string)
+			if name == "ReplicatedStorage" then
+				return replicatedProxy
+			end
+			return dataModel:GetService(name)
+		end,
+	},
+})
+
 local function sourceFor(path: string): (string, string)
 	if files[path] then
 		return fs.readFile(path), path
@@ -125,12 +201,39 @@ shimRequire = function(target)
 			NumberRange = roblox.NumberRange,
 			NumberSequence = roblox.NumberSequence,
 			ColorSequence = roblox.ColorSequence,
+			NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
+			ColorSequenceKeypoint = roblox.ColorSequenceKeypoint,
+			Font = roblox.Font,
+			Instance = roblox.Instance,
+			Random = RandomShim,
+			game = game,
+			warn = function(...)
+				print("[warn]", ...)
+			end,
 		},
 	})
 	local result = chunk()
 	cache[path] = result
 	return result
 end
+
+-- ReplicatedStorage.Shared resolves to the src/shared tree.
+replicatedProxy = setmetatable({}, {
+	__index = function(_, key)
+		if key == "Shared" then
+			return makeNode("src/shared")
+		elseif key == "WaitForChild" or key == "FindFirstChild" then
+			return function(_, name)
+				return if name == "Shared" then makeNode("src/shared") else nil
+			end
+		end
+		error(`[shim] ReplicatedStorage has no child '{key}'`, 2)
+	end,
+})
+
+Shim.roblox = roblox
+Shim.Random = RandomShim
+Shim.dataModel = dataModel
 
 function Shim.node(path: string)
 	return makeNode(path)

@@ -1,0 +1,543 @@
+--!strict
+-- Builds the whole map procedurally at server start: the hub plaza plus the
+-- eight floating islands, and returns an anchor registry that gameplay
+-- services use for authoritative distance checks (nodes, eggs, sell pads,
+-- portals, forge, runes). Deterministic: same seeds → same map every server.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Eggs = require(Shared.Config.Eggs)
+local Game = require(Shared.Config.Game)
+local NumberFormat = require(Shared.Util.NumberFormat)
+local Secrets = require(Shared.Config.Secrets)
+local Worlds = require(Shared.Config.Worlds)
+local Voxel = require(Shared.Models.Voxel)
+local Decor = require(script.Parent.Decor)
+local Island = require(script.Parent.Island)
+local Structures = require(script.Parent.Structures)
+
+local WorldBuilder = {}
+
+export type Zone = {
+	id: string,
+	center: Vector3,
+	radius: number,
+	frame: CFrame,
+	spawn: CFrame,
+}
+
+export type Rune = { index: number, zone: string, position: Vector3 }
+
+export type Anchors = {
+	zones: { [string]: Zone },
+	nodes: { [string]: { Vector3 } }, -- world id -> ground positions for ore nodes
+	fieldCenter: { [string]: Vector3 },
+	fieldRadius: number,
+	eggs: { [string]: Vector3 }, -- egg id -> stand position
+	sellPads: { BasePart },
+	portals: { BasePart },
+	forge: Vector3,
+	altar: Vector3,
+	shrine: Vector3,
+	vipChest: Vector3,
+	runes: { Rune },
+	monument: Structures.Monument,
+	folder: Folder,
+}
+
+local FIELD_OFFSET = Vector3.new(0, 0, 22) -- island-local centre of the ore field
+local FIELD_SPACING = 17
+local FIELD_SIZE = 6 -- 6 x 6 = 36 nodes
+local HUB_PORTAL_RADIUS = 86
+
+type Reserved = { { position: Vector3, radius: number } }
+
+local function free(reserved: Reserved, p: Vector3, r: number): boolean
+	for _, entry in reserved do
+		local dx, dz = p.X - entry.position.X, p.Z - entry.position.Z
+		if dx * dx + dz * dz < (r + entry.radius) ^ 2 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Scatter decoration props over the free parts of an island top.
+local function scatter(
+	biome: string,
+	parent: Instance,
+	frame: CFrame,
+	radius: number,
+	count: number,
+	reserved: Reserved,
+	rng: Random,
+	theme: Worlds.WorldTheme
+)
+	local placed = 0
+	local tries = 0
+	while placed < count and tries < count * 12 do
+		tries += 1
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local r = math.sqrt(rng:NextNumber(0.04, 1)) * (radius - 10)
+		local localPos = Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+		if free(reserved, localPos, 5) then
+			table.insert(reserved, { position = localPos, radius = 4 })
+			Decor.place(
+				biome,
+				parent,
+				frame * CFrame.new(localPos) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0),
+				rng,
+				theme
+			)
+			placed += 1
+		end
+	end
+end
+
+-- Positions on the rim of an island where runes hide (behind props, on edges).
+local function runeSpots(radius: number, count: number, reserved: Reserved, rng: Random): { Vector3 }
+	local spots = {}
+	local tries = 0
+	while #spots < count do
+		tries += 1
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(radius * 0.72, radius * 0.84)
+		local p = Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+		-- relax the spacing if the rim is crowded so we always place every rune
+		local spacing = if tries < 300 then 6 elseif tries < 600 then 2 else -100
+		if free(reserved, p, spacing) then
+			table.insert(reserved, { position = p, radius = 6 })
+			table.insert(spots, p)
+		end
+	end
+	return spots
+end
+
+local function buildIsland(
+	world: Worlds.World,
+	folder: Folder,
+	anchors: Anchors,
+	runeRng: Random,
+	nextRune: () -> number
+)
+	local theme = world.theme
+	local radius = Worlds.ISLAND_RADIUS
+	local hubLevel = Vector3.new(0, world.center.Y, 0)
+	local frame = CFrame.lookAt(world.center, hubLevel)
+	local zoneFolder = Instance.new("Folder")
+	zoneFolder.Name = world.id
+	zoneFolder:SetAttribute("Zone", world.id)
+	zoneFolder.Parent = folder
+
+	Island.build({
+		name = "Island",
+		textureId = world.id,
+		frame = frame,
+		radius = radius,
+		theme = theme,
+		seed = world.index * 46,
+		parent = zoneFolder,
+	})
+
+	local reserved: Reserved = {}
+	local function reserve(p: Vector3, r: number)
+		table.insert(reserved, { position = p, radius = r })
+	end
+
+	-- ore field
+	local fieldSize = FIELD_SPACING * FIELD_SIZE
+	Island.floor(
+		zoneFolder,
+		frame * CFrame.new(FIELD_OFFSET),
+		Vector2.new(fieldSize + 6, fieldSize + 6),
+		Voxel.shade(theme.groundSide, 0.85),
+		theme.accent
+	)
+	reserve(FIELD_OFFSET, fieldSize * 0.72)
+	local rng = Random.new(world.index * 1000 + Secrets.RUNE_SEED)
+	local nodes: { Vector3 } = {}
+	for i = 0, FIELD_SIZE - 1 do
+		for j = 0, FIELD_SIZE - 1 do
+			local x = (i - (FIELD_SIZE - 1) / 2) * FIELD_SPACING + rng:NextNumber(-2.5, 2.5)
+			local z = (j - (FIELD_SIZE - 1) / 2) * FIELD_SPACING + rng:NextNumber(-2.5, 2.5)
+			table.insert(nodes, (frame * CFrame.new(FIELD_OFFSET + Vector3.new(x, 0.4, z))).Position)
+		end
+	end
+	assert(#nodes == Game.NODES_PER_WORLD, "node grid must match NODES_PER_WORLD")
+	anchors.nodes[world.id] = nodes
+	anchors.fieldCenter[world.id] = (frame * CFrame.new(FIELD_OFFSET)).Position
+	Structures.marker(
+		zoneFolder,
+		frame * CFrame.new(FIELD_OFFSET + Vector3.new(0, 3, 0)),
+		"OreField",
+		world.id
+	)
+
+	-- arrival + portal home
+	local spawnLocal = Vector3.new(0, 3, -92)
+	local spawnCf = frame * CFrame.new(spawnLocal) * CFrame.Angles(0, math.pi, 0)
+	reserve(Vector3.new(0, 0, -100), 16)
+	local portal = Structures.portal(
+		zoneFolder,
+		frame * CFrame.new(0, 0, -112),
+		Worlds.HUB_ID,
+		"HUB",
+		"All worlds & eggs",
+		Worlds.HUB_THEME.accent,
+		world.id
+	)
+	table.insert(anchors.portals, portal)
+
+	-- sell pad, shops, egg stand (all facing the arrival point)
+	local function facing(localPos: Vector3): CFrame
+		local target = Vector3.new(0, 0, -60)
+		return frame * CFrame.lookAt(localPos, Vector3.new(target.X, 0, target.Z + 0.001))
+	end
+	local sellLocal = Vector3.new(-26, 0, -72)
+	local pad = Structures.sellPad(zoneFolder, facing(sellLocal), world.id)
+	table.insert(anchors.sellPads, pad)
+	reserve(sellLocal, 14)
+
+	local pickLocal = Vector3.new(-64, 0, -66)
+	Structures.shop(zoneFolder, facing(pickLocal), "pickaxe", theme, world.id)
+	reserve(pickLocal, 14)
+	local packLocal = Vector3.new(64, 0, -66)
+	Structures.shop(zoneFolder, facing(packLocal), "backpack", theme, world.id)
+	reserve(packLocal, 14)
+
+	local egg = Eggs.byId[world.eggId]
+	if egg then
+		local eggLocal = Vector3.new(28, 0, -70)
+		local stand = Structures.eggStand(zoneFolder, facing(eggLocal), egg, world.id)
+		anchors.eggs[egg.id] = stand.CFrame.Position
+		reserve(eggLocal, 10)
+	end
+
+	-- signpost toward the next island
+	local nextWorld = Worlds.list[world.index + 1]
+	if nextWorld then
+		local text =
+			`NEXT: {string.upper(nextWorld.name)}\n🪙 {NumberFormat.abbreviate(nextWorld.unlockCost)}`
+		local signLocal = Vector3.new(0, 0, 96)
+		Structures.sign(
+			zoneFolder,
+			frame * CFrame.new(signLocal) * CFrame.Angles(0, math.pi, 0),
+			text,
+			theme.accent,
+			18
+		)
+		reserve(signLocal, 10)
+	end
+
+	-- the 5 runes of this island, then decoration around them
+	for _, p in runeSpots(radius, Secrets.RUNES_PER_WORLD, reserved, runeRng) do
+		local index = nextRune()
+		local cf = frame * CFrame.new(p) * CFrame.Angles(0, runeRng:NextNumber(0, 6.28), 0)
+		local tablet = Structures.rune(zoneFolder, cf, index, world.id)
+		table.insert(anchors.runes, { index = index, zone = world.id, position = tablet.CFrame.Position })
+	end
+	local decor = Instance.new("Folder")
+	decor.Name = "Decor"
+	decor.Parent = zoneFolder
+	scatter(world.id, decor, frame, radius, 70, reserved, rng, theme)
+
+	anchors.zones[world.id] = {
+		id = world.id,
+		center = world.center,
+		radius = radius + 30,
+		frame = frame,
+		spawn = spawnCf,
+	}
+end
+
+local function buildHub(folder: Folder, anchors: Anchors, runeRng: Random, nextRune: () -> number)
+	local theme = Worlds.HUB_THEME
+	local frame = CFrame.new(Worlds.HUB_CENTER)
+	local radius = Worlds.HUB_RADIUS
+	local hub = Instance.new("Folder")
+	hub.Name = Worlds.HUB_ID
+	hub:SetAttribute("Zone", Worlds.HUB_ID)
+	hub.Parent = folder
+
+	Island.build({
+		name = "Island",
+		textureId = "hub",
+		frame = frame,
+		radius = radius,
+		theme = theme,
+		seed = 4646,
+		parent = hub,
+	})
+	local reserved: Reserved = {}
+	local function reserve(p: Vector3, r: number)
+		table.insert(reserved, { position = p, radius = r })
+	end
+
+	-- central plaza + spawn
+	Island.floor(hub, frame, Vector2.new(34, 34), Color3.fromRGB(200, 196, 186), Color3.fromRGB(255, 220, 80))
+	reserve(Vector3.zero, 22)
+	local spawnLocation = Instance.new("SpawnLocation")
+	spawnLocation.Name = "HubSpawn"
+	spawnLocation.Size = Vector3.new(10, 1, 10)
+	spawnLocation.CFrame = frame * CFrame.new(0, 0.9, 0)
+	spawnLocation.Anchored = true
+	spawnLocation.Neutral = true
+	spawnLocation.Duration = 0
+	spawnLocation.Color = Color3.fromRGB(255, 220, 80)
+	spawnLocation.Material = Enum.Material.Neon
+	spawnLocation.Transparency = 0.2
+	spawnLocation.TopSurface = Enum.SurfaceType.Smooth
+	spawnLocation.Parent = hub
+
+	-- central pickaxe statue
+	local statue = Voxel.model("PickaxeStatue", hub)
+	local scf = frame * CFrame.new(0, 0, 10)
+	for _, spec in
+		{
+			{ Vector3.new(6, 2, 6), Vector3.new(0, 1, 0), Color3.fromRGB(96, 92, 110) },
+			{ Vector3.new(1.4, 14, 1.4), Vector3.new(0, 9, 0), Color3.fromRGB(150, 104, 62) },
+			{ Vector3.new(10, 2, 2), Vector3.new(0, 15, 0), Color3.fromRGB(120, 230, 255) },
+			{ Vector3.new(2, 2, 2), Vector3.new(-5.6, 14, 0), Color3.fromRGB(120, 230, 255) },
+			{ Vector3.new(2, 2, 2), Vector3.new(5.6, 14, 0), Color3.fromRGB(120, 230, 255) },
+		}
+	do
+		Voxel.block({
+			name = "Statue",
+			size = spec[1],
+			cframe = scf * CFrame.new(spec[2]),
+			color = spec[3],
+			studs = true,
+			parent = statue,
+		})
+	end
+	Voxel.billboard(
+		statue:GetChildren()[1],
+		"PIXEL MINES",
+		Color3.fromRGB(255, 220, 80),
+		UDim2.fromScale(16, 3),
+		Vector3.new(0, 20, 0),
+		250
+	)
+
+	-- the eight portals, each pointing at its island
+	for _, world in Worlds.list do
+		local dir = Vector3.new(world.center.X, 0, world.center.Z).Unit
+		local pos = dir * HUB_PORTAL_RADIUS
+		local cf = frame * CFrame.lookAt(pos, Vector3.zero)
+		local requirement = if world.minRebirths > 0 then ` · R{world.minRebirths}+` else ""
+		local cost = if world.unlockCost > 0
+			then `🪙 {NumberFormat.abbreviate(world.unlockCost)}{requirement}`
+			else "FREE"
+		local field = Structures.portal(
+			hub,
+			cf,
+			world.id,
+			`{world.index}. {string.upper(world.name)}`,
+			cost,
+			world.theme.accent,
+			Worlds.HUB_ID
+		)
+		table.insert(anchors.portals, field)
+		reserve(pos, 14)
+	end
+
+	-- landmarks between the portal spokes
+	local function spoke(index: number, r: number): (Vector3, CFrame)
+		local a = Worlds.list[index].center
+		local b = Worlds.list[(index % #Worlds.list) + 1].center
+		local dir = (Vector3.new(a.X, 0, a.Z).Unit + Vector3.new(b.X, 0, b.Z).Unit).Unit
+		local pos = dir * r
+		return pos, frame * CFrame.lookAt(pos, Vector3.new(0, 0, 0.001))
+	end
+
+	-- 1: Mythic egg
+	local mythic = Eggs.byId.mythic_egg
+	if mythic then
+		local pos, cf = spoke(1, 60)
+		local stand = Structures.eggStand(hub, cf, mythic, Worlds.HUB_ID, 1.1)
+		anchors.eggs[mythic.id] = stand.CFrame.Position
+		reserve(pos, 12)
+	end
+	-- 2: leaderboards
+	do
+		local pos, cf = spoke(2, 58)
+		Structures.leaderboard(
+			hub,
+			cf * CFrame.new(-14, 0, 0),
+			"TOP COINS",
+			"Coins",
+			Color3.fromRGB(255, 205, 50)
+		)
+		Structures.leaderboard(hub, cf, "TOP REBIRTHS", "Rebirths", Color3.fromRGB(170, 90, 255))
+		Structures.leaderboard(
+			hub,
+			cf * CFrame.new(14, 0, 0),
+			"TOP FORGE",
+			"Forge",
+			Color3.fromRGB(255, 140, 60)
+		)
+		reserve(pos, 24)
+	end
+	-- 3: Word Forge
+	do
+		local pos, cf = spoke(3, 60)
+		local anvil = Structures.forge(hub, cf, Worlds.HUB_ID)
+		anchors.forge = anvil.CFrame.Position
+		reserve(pos, 16)
+	end
+	-- 4: Rebirth Temple with the five rebirth eggs
+	local templeRoof = Vector3.zero
+	do
+		local pos, cf = spoke(4, 52)
+		local templeEggs = {}
+		for _, egg in Eggs.list do
+			if egg.world == "temple" then
+				table.insert(templeEggs, egg)
+			end
+		end
+		table.sort(templeEggs, function(x, y)
+			return x.minRebirths < y.minRebirths
+		end)
+		local result = Structures.temple(hub, cf, templeEggs, Worlds.HUB_ID)
+		for id, p in result.eggs do
+			anchors.eggs[id] = p
+		end
+		anchors.altar = result.altar.CFrame.Position
+		templeRoof = result.roofTop
+		reserve(pos, 28)
+	end
+	-- 5: Skill shrine
+	do
+		local pos, cf = spoke(5, 60)
+		anchors.shrine = Structures.shrine(hub, cf, Worlds.HUB_ID).CFrame.Position
+		reserve(pos, 10)
+	end
+	-- 6: VIP chest
+	do
+		local pos, cf = spoke(6, 60)
+		anchors.vipChest = Structures.chest(
+			hub,
+			cf,
+			"vip",
+			"VIP CHEST",
+			Color3.fromRGB(255, 205, 50),
+			Worlds.HUB_ID
+		).CFrame.Position
+		reserve(pos, 8)
+	end
+	-- 7: codes board
+	do
+		local pos, cf = spoke(7, 60)
+		Structures.codesBoard(hub, cf, Worlds.HUB_ID)
+		reserve(pos, 8)
+	end
+	-- 8: the monument of the 46-letter word
+	do
+		local pos, cf = spoke(8, 62)
+		anchors.monument = Structures.monument(hub, cf, Worlds.HUB_ID)
+		Structures.statue(anchors.monument, false)
+		reserve(pos, 12)
+	end
+
+	-- six hub runes: one on the temple roof (look up!), five around the rim
+	local roofIndex = nextRune()
+	local roofRune = Structures.rune(hub, CFrame.new(templeRoof), roofIndex, Worlds.HUB_ID)
+	table.insert(
+		anchors.runes,
+		{ index = roofIndex, zone = Worlds.HUB_ID, position = roofRune.CFrame.Position }
+	)
+	for _, p in runeSpots(radius, Secrets.RUNES_IN_HUB - 1, reserved, runeRng) do
+		local index = nextRune()
+		local tablet = Structures.rune(
+			hub,
+			frame * CFrame.new(p) * CFrame.Angles(0, runeRng:NextNumber(0, 6.28), 0),
+			index,
+			Worlds.HUB_ID
+		)
+		table.insert(
+			anchors.runes,
+			{ index = index, zone = Worlds.HUB_ID, position = tablet.CFrame.Position }
+		)
+	end
+
+	local decor = Instance.new("Folder")
+	decor.Name = "Decor"
+	decor.Parent = hub
+	scatter("hub", decor, frame, radius, 46, reserved, Random.new(46), theme)
+
+	anchors.zones[Worlds.HUB_ID] = {
+		id = Worlds.HUB_ID,
+		center = Worlds.HUB_CENTER,
+		radius = radius + 30,
+		frame = frame,
+		spawn = frame * CFrame.new(0, 4, -8),
+	}
+end
+
+function WorldBuilder.build(parent: Instance): Anchors
+	local folder = Instance.new("Folder")
+	folder.Name = "World"
+
+	local anchors: Anchors = {
+		zones = {},
+		nodes = {},
+		fieldCenter = {},
+		fieldRadius = FIELD_SPACING * FIELD_SIZE * 0.5,
+		eggs = {},
+		sellPads = {},
+		portals = {},
+		forge = Vector3.zero,
+		altar = Vector3.zero,
+		shrine = Vector3.zero,
+		vipChest = Vector3.zero,
+		runes = {},
+		monument = nil :: any,
+		folder = folder,
+	}
+
+	local runeRng = Random.new(Secrets.RUNE_SEED)
+	local runeCounter = 0
+	local function nextRune(): number
+		runeCounter += 1
+		return runeCounter
+	end
+
+	buildHub(folder, anchors, runeRng, nextRune)
+	for _, world in Worlds.list do
+		buildIsland(world, folder, anchors, runeRng, nextRune)
+	end
+	assert(
+		#anchors.runes == Secrets.RUNE_COUNT,
+		`expected {Secrets.RUNE_COUNT} runes, built {#anchors.runes}`
+	)
+
+	-- pixel clouds drifting between the islands
+	local sky = Instance.new("Folder")
+	sky.Name = "Sky"
+	sky.Parent = folder
+	local cloudRng = Random.new(460)
+	local clouds = 0
+	while clouds < 34 do
+		local angle = cloudRng:NextNumber(0, math.pi * 2)
+		local r = cloudRng:NextNumber(180, 760)
+		local position = Vector3.new(math.cos(angle) * r, cloudRng:NextNumber(-60, 260), math.sin(angle) * r)
+		local clear = true
+		for _, zone in anchors.zones do
+			local flat = Vector3.new(position.X - zone.center.X, 0, position.Z - zone.center.Z)
+			if flat.Magnitude < zone.radius + 40 then
+				clear = false
+				break
+			end
+		end
+		if clear then
+			Decor.cloud(sky, position, cloudRng)
+			clouds += 1
+		end
+	end
+
+	folder.Parent = parent
+	return anchors
+end
+
+return WorldBuilder
