@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Pets = require(Shared.Config.Pets)
 local Rarities = require(Shared.Config.Rarities)
+local MeshLibrary = require(Shared.Models.MeshLibrary)
 local PetModels = require(Shared.Models.PetModels)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local State = require(script.Parent.Parent.State)
@@ -234,6 +235,17 @@ function PetController.start()
 	end
 	Players.PlayerAdded:Connect(watch)
 	Players.PlayerRemoving:Connect(clear)
+	-- Blender meshes arrive a moment after joining: rebuild followers with them.
+	MeshLibrary.watch()
+	MeshLibrary.Changed:Connect(function()
+		for _, owner in Players:GetPlayers() do
+			local state = owners[owner]
+			if state then
+				state.key = ""
+			end
+			sync(owner)
+		end
+	end)
 	State.watch({ "settings" }, function()
 		local profile = State.profile
 		local hide = profile ~= nil and profile.settings.hideOtherPets

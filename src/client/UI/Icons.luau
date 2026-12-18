@@ -13,6 +13,7 @@ local Rarities = require(Shared.Config.Rarities)
 local NumberFormat = require(Shared.Util.NumberFormat)
 local PetModels = require(Shared.Models.PetModels)
 local EggModels = require(Shared.Models.EggModels)
+local MeshLibrary = require(Shared.Models.MeshLibrary)
 local OreModels = require(Shared.Models.OreModels)
 local Kit = require(script.Parent.Kit)
 
@@ -20,6 +21,14 @@ local Icons = {}
 
 local cache: { [string]: Model } = {}
 Icons.lowGraphics = false
+
+-- New meshes make the cached voxel icons stale.
+MeshLibrary.Changed:Connect(function()
+	for key, model in cache do
+		model:Destroy()
+		cache[key] = nil
+	end
+end)
 
 local function cached(key: string, build: () -> Model): Model
 	local model = cache[key]

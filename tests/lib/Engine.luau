@@ -496,6 +496,13 @@ function Engine.boot(Shim)
 	Shim.services.AnalyticsService = AnalyticsService
 	Shim.services.MessagingService = MessagingService
 	Shim.services.HttpService = HttpService
+	-- The shim's ReplicatedStorage only knows Shared: mesh templates live in a
+	-- plain folder instead.
+	Engine.replicated = roblox.Instance.new("Folder")
+	Engine.replicated.Name = "ReplicatedStorage"
+	Shim.require("src/shared/Models/MeshLibrary.luau").container = function()
+		return Engine.replicated
+	end
 	Shim.gameProperties.JobId = "test-job"
 	Shim.gameProperties.PlaceId = 46
 	Shim.gameProperties.CreatorId = 1

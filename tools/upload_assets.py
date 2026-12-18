@@ -5,6 +5,7 @@ into src/shared/AssetIds.luau.
   assets/textures/*.png  -> Decal  -> AssetIds.textures[<name>]
   assets/images/*.png    -> Decal  -> AssetIds.images[<name>]
   assets/audio/*.ogg     -> Audio  -> AssetIds.sounds[<name>]
+  assets/models/*.fbx    -> Model  -> AssetIds.models[<name>]   (Blender meshes)
 
 Configuration lives in tools/.env (gitignored, never committed):
 
@@ -49,7 +50,9 @@ GROUPS = {
     "textures": ("assets/textures", ".png", "Decal"),
     "images": ("assets/images", ".png", "Decal"),
     "sounds": ("assets/audio", ".ogg", "Audio"),
+    "models": ("assets/models", ".fbx", "Model"),
 }
+CONTENT_TYPES = {".fbx": "model/fbx", ".ogg": "audio/ogg", ".png": "image/png"}
 
 
 def load_env() -> dict[str, str]:
@@ -85,7 +88,7 @@ def request(method: str, url: str, key: str, body: bytes | None = None, content_
 
 def multipart(fields: dict[str, str], file_name: str, file_bytes: bytes) -> tuple[bytes, str]:
     boundary = uuid.uuid4().hex
-    mime = mimetypes.guess_type(file_name)[0] or ("audio/ogg" if file_name.endswith(".ogg") else "application/octet-stream")
+    mime = CONTENT_TYPES.get(Path(file_name).suffix.lower()) or mimetypes.guess_type(file_name)[0] or "application/octet-stream"
     parts: list[bytes] = []
     for name, value in fields.items():
         parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
@@ -160,7 +163,7 @@ def write_luau(ids: dict[str, dict[str, int]]) -> None:
         "",
         "return table.freeze({",
     ]
-    for group in ("textures", "images", "sounds"):
+    for group in sorted(set(GROUPS) | set(ids)):
         entries = ids.get(group, {})
         if not entries:
             lines.append(f"\t{group} = {{}} :: {{ [string]: string }},")

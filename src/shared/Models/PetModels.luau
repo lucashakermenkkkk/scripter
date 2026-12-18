@@ -3,12 +3,15 @@
 -- decorated with optional features (ears, tails, wings, horns, halo…). The
 -- result is a welded Model whose PrimaryPart "Root" can be moved by CFrame.
 -- Golden/Rainbow tiers recolour the body; high rarity levels add neon + sparkles.
+-- When the Blender mesh for a pet is loaded (MeshLibrary), it replaces the
+-- voxel body and is painted with exactly the same colour roles.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Pets = require(Shared.Config.Pets)
 local Rarities = require(Shared.Config.Rarities)
+local MeshLibrary = require(script.Parent.MeshLibrary)
 local Voxel = require(script.Parent.Voxel)
 
 type Look = Pets.PetLook
@@ -19,6 +22,7 @@ local INK = Color3.fromRGB(24, 20, 37)
 local WHITE = Color3.fromRGB(255, 255, 255)
 local GOLD = Color3.fromRGB(255, 200, 40)
 local GOLD_DARK = Color3.fromRGB(214, 150, 20)
+local HALO = Color3.fromRGB(255, 240, 120)
 
 type Builder = {
 	model: Model,
@@ -52,6 +56,14 @@ local function colorFor(b: Builder, role: string): (Color3, Enum.Material)
 		color = look.eye or INK
 	elseif role == "white" then
 		color = WHITE
+	elseif role == "gold" then -- crowns (mesh models)
+		color = GOLD
+		if b.glow or look.glow then
+			material = Enum.Material.Neon
+		end
+	elseif role == "halo" then
+		color = HALO
+		material = Enum.Material.Neon
 	else
 		color = INK
 	end
@@ -447,8 +459,22 @@ function PetModels.build(def: Pets.Pet, tier: number, level: number): Model
 		tier = tier,
 		glow = rarity.glow,
 	}
-	local build = ARCHETYPES[look.archetype] or blob
-	build(builder)
+	local mesh, meshParts = MeshLibrary.fit("pet_" .. def.id, builder.scale, root.CFrame)
+	if mesh then
+		for _, part in meshParts do
+			builder.partIndex += 1
+			local color, material = colorFor(builder, MeshLibrary.role(part))
+			part.Color = color
+			part.Material = material
+			part.CastShadow = false
+			part.Parent = model
+		end
+		mesh:Destroy()
+		model:SetAttribute("Mesh", true)
+	else
+		local build = ARCHETYPES[look.archetype] or blob
+		build(builder)
+	end
 
 	Voxel.weldAll(model, root)
 	Voxel.setAll(model, false, false)

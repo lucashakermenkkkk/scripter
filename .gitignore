@@ -26,3 +26,6 @@ tools/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# Blender as a Python module (tools/blender/build_models.py)
+.blendenv/

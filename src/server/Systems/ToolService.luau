@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local MeshLibrary = require(ReplicatedStorage.Shared.Models.MeshLibrary)
 local PickaxeModels = require(ReplicatedStorage.Shared.Models.PickaxeModels)
 local DataService = require(script.Parent.DataService)
 
@@ -33,7 +34,12 @@ function ToolService.sync(player: Player)
 		return
 	end
 	local tool = currentTool(character)
-	if tool and tool:GetAttribute("Tier") == profile.pickaxe then
+	local wantsMesh = MeshLibrary.has("pick_" .. profile.pickaxe)
+	if
+		tool
+		and tool:GetAttribute("Tier") == profile.pickaxe
+		and (tool:GetAttribute("Mesh") == true) == wantsMesh
+	then
 		return
 	end
 	if tool then

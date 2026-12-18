@@ -1,10 +1,12 @@
 --!strict
 -- Voxel egg: stacked square layers form a chunky egg silhouette with pixel
 -- spots. Used on egg stands (server) and in the hatch animation (client).
+-- When the Blender mesh for an egg is loaded (MeshLibrary) it is used instead.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Eggs = require(ReplicatedStorage.Shared.Config.Eggs)
+local MeshLibrary = require(script.Parent.MeshLibrary)
 local Voxel = require(script.Parent.Voxel)
 
 local EggModels = {}
@@ -34,6 +36,35 @@ function EggModels.build(egg: Eggs.Egg, scale: number?): Model
 		parent = model,
 	})
 	model.PrimaryPart = root
+	model:SetAttribute("EggId", egg.id)
+	model:SetAttribute("Scale", s)
+
+	local mesh, meshParts = MeshLibrary.fit("egg_" .. egg.id, s)
+	if mesh then
+		local glow = egg.paidRandom or egg.minRebirths > 0
+		local roles: { [string]: { any } } = {
+			shell = { egg.shell, Enum.Material.SmoothPlastic },
+			spots = { egg.spots, Enum.Material.SmoothPlastic },
+			glow = { egg.spots, Enum.Material.Neon },
+			gold = {
+				Color3.fromRGB(255, 200, 40),
+				if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+			},
+		}
+		for _, part in meshParts do
+			local look = roles[MeshLibrary.role(part)] or roles.shell
+			part.Color = look[1]
+			part.Material = look[2]
+			part.Anchored = true
+			part.Parent = model
+		end
+		mesh:Destroy()
+		model:SetAttribute("Mesh", true)
+		if glow then
+			Voxel.sparkles(root, egg.spots, 5)
+		end
+		return model
+	end
 
 	for index, layer in LAYERS do
 		local y, width = layer[1] * s, layer[2] * s

@@ -20,6 +20,7 @@ local ORDER = {
 	"BoostService",
 	"EventService",
 	"StatsService",
+	"MeshService",
 	"WorldService",
 	"PetService",
 	"MiningService",

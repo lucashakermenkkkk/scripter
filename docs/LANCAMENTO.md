@@ -21,6 +21,8 @@
 - [ ] Criar a API key Open Cloud e preencher `tools/.env`. Ver [ASSETS.md](ASSETS.md).
 - [ ] Rodar `python3 tools/upload_assets.py` e commitar `src/shared/AssetIds.luau`.
 - [ ] Esperar a moderação dos áudios. Conferir que as músicas tocam em cada zona.
+- [ ] Conferir no Play que os pets 3D (Blender) olham para a frente. Se não, use
+      `MeshLibrary.YAW`. Ver [MODELOS_3D.md](MODELOS_3D.md).
 - [ ] Enviar `assets/art/icon_512.png` como ícone.
 - [ ] Enviar `thumb_mining.jpg` e `thumb_forge.jpg` como thumbnails.
 

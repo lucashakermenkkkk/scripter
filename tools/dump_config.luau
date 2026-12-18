@@ -11,6 +11,8 @@ local Worlds = Shim.require("src/shared/Config/Worlds.luau")
 local Ores = Shim.require("src/shared/Config/Ores.luau")
 local Rarities = Shim.require("src/shared/Config/Rarities.luau")
 local Pets = Shim.require("src/shared/Config/Pets.luau")
+local Eggs = Shim.require("src/shared/Config/Eggs.luau")
+local Tools = Shim.require("src/shared/Config/Tools.luau")
 
 local function rgb(c)
 	return { math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5) }
@@ -28,7 +30,16 @@ local function theme(t)
 	}
 end
 
-local out = { worlds = {}, ores = {}, levels = {}, pets = {} }
+-- Every field of a pet's look (colours as [r, g, b]; flags and kinds as-is).
+local function look(l)
+	local result = {}
+	for key, value in l do
+		result[key] = if typeof(value) == "Color3" then rgb(value) else value
+	end
+	return result
+end
+
+local out = { worlds = {}, ores = {}, levels = {}, pets = {}, eggs = {}, pickaxes = {} }
 table.insert(out.worlds, { id = Worlds.HUB_ID, name = "Pixel Hub", index = 0, theme = theme(Worlds.HUB_THEME) })
 for _, world in Worlds.list do
 	table.insert(out.worlds, { id = world.id, name = world.name, index = world.index, theme = theme(world.theme) })
@@ -57,9 +68,33 @@ for _, pet in Pets.list do
 		primary = rgb(pet.look.primary),
 		secondary = rgb(pet.look.secondary),
 		accent = rgb(pet.look.accent),
+		look = look(pet.look),
+		unique = pet.unique == true,
+	})
+end
+for _, egg in Eggs.list do
+	table.insert(out.eggs, {
+		id = egg.id,
+		name = egg.name,
+		world = egg.world,
+		minRebirths = egg.minRebirths,
+		paidRandom = egg.paidRandom,
+		shell = rgb(egg.shell),
+		spots = rgb(egg.spots),
+	})
+end
+for _, pick in Tools.pickaxes do
+	table.insert(out.pickaxes, {
+		tier = pick.tier,
+		name = pick.name,
+		head = rgb(pick.head),
+		handle = rgb(pick.handle),
+		glow = pick.glow,
 	})
 end
 
 fs.writeDir("build")
 fs.writeFile("build/config.json", serde.encode("json", out, true))
-print(`wrote build/config.json ({#out.worlds} zones, {#out.ores} ores, {#out.pets} pets)`)
+print(
+	`wrote build/config.json ({#out.worlds} zones, {#out.ores} ores, {#out.pets} pets, {#out.eggs} eggs, {#out.pickaxes} pickaxes)`
+)

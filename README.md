@@ -46,7 +46,7 @@ memória e avisa no Output.
 ```bash
 stylua --check src tests   # formatação
 selene src                 # lint (padrão Roblox)
-lune run tests/run         # 87 testes: lógica pura + servidor e cliente simulados
+lune run tests/run         # 95 testes: lógica pura, servidor e cliente simulados, z-fighting, malhas
 ```
 
 A suíte do Lune sobe **o jogo inteiro sem o Studio**:
@@ -106,6 +106,7 @@ docs/       design, monetização, segredos, assets e lançamento
 - [docs/MONETIZACAO.md](docs/MONETIZACAO.md): passes, produtos, preços e ética
 - [docs/SEGREDOS_46.md](docs/SEGREDOS_46.md): todos os segredos. ⚠️ Contém spoilers
 - [docs/ASSETS.md](docs/ASSETS.md): pipeline de texturas, áudio, arte e upload
+- [docs/MODELOS_3D.md](docs/MODELOS_3D.md): pets, picaretas e ovos modelados no Blender
 - [docs/LANCAMENTO.md](docs/LANCAMENTO.md): checklist de publicação, live-ops e histórico das etapas
 
 ## Créditos e licenças
