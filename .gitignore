@@ -1,0 +1,28 @@
+# Roblox build artifacts (published separately as a release asset)
+*.rbxl.lock
+*.rbxlx.lock
+build/
+
+# Wally
+Packages/
+ServerPackages/
+DevPackages/
+wally.lock
+
+# Toolchain
+sourcemap.json
+roblox.yml
+lune.yml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Secrets (Open Cloud API key for the asset uploader)
+.env
+tools/.env
+
+# OS
+.DS_Store
+Thumbs.db
