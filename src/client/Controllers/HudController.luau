@@ -35,7 +35,7 @@ local MENU: { MenuButton } = {
 	{ name = "Rewards", text = "GIFTS", icon = "🎁", image = "icon_gift", color = C.Red },
 	{ name = "Worlds", text = "WORLDS", icon = "🗺️", image = "icon_map", color = C.Blue },
 	{ name = "Secrets", text = "46", icon = "🔮", image = "icon_rune", color = C.Purple },
-	{ name = "Store", text = "STORE", icon = "💎", image = "icon_robux", color = C.Green },
+	{ name = "Store", text = "STORE", icon = "💎", image = "icon_store", color = C.Green },
 	{ name = "Settings", text = "", icon = "⚙️", image = "icon_settings", color = C.PanelLight },
 }
 

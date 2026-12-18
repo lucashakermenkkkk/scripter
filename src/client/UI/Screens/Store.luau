@@ -30,6 +30,7 @@ local ICONS: { [string]: string } = {
 	icon_sell = "💰",
 	icon_chest = "📦",
 	icon_gem = "💎",
+	icon_potion = "🧪",
 }
 
 local function buy(kind: string, key: string, id: number)
