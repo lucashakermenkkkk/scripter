@@ -35,23 +35,28 @@ function PickaxeModels.buildTool(tier: number): Tool
 	local mesh, meshParts = MeshLibrary.fit("pick_" .. tier, 1, handle.CFrame)
 	if mesh then
 		handle.Transparency = 1
+		local head = Voxel.vivid(def.head)
 		local roles: { [string]: { any } } = {
 			handle = { def.handle, Enum.Material.SmoothPlastic },
 			grip = { Voxel.shade(def.handle, 0.7), Enum.Material.SmoothPlastic },
-			head = { def.head, Enum.Material.SmoothPlastic },
-			headDark = { Voxel.shade(def.head, 0.78), Enum.Material.SmoothPlastic },
-			glow = { def.head, if def.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic },
+			head = { head, Enum.Material.SmoothPlastic },
+			headDark = { Voxel.shade(head, 0.78), Enum.Material.SmoothPlastic },
+			glow = { head, if def.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic },
 			gem = {
-				if tier < 5 then Color3.new(1, 1, 1) else Voxel.shade(def.head, 1.25),
+				if tier < 5 then Color3.new(1, 1, 1) else Voxel.shade(head, 1.25),
 				if def.glow then Enum.Material.Neon else Enum.Material.Glass,
 			},
 			metal = { Color3.fromRGB(200, 202, 214), Enum.Material.Metal },
 		}
 		for _, part in meshParts do
-			local look = roles[MeshLibrary.role(part)] or roles.head
+			local role = MeshLibrary.role(part)
+			local look = roles[role] or roles.head
 			part.Color = look[1]
 			part.Material = look[2]
 			part.Parent = tool
+			if role == "gem" or part.Material == Enum.Material.Neon then
+				Voxel.blink(part, if role == "gem" then 1.3 else 0.9)
+			end
 		end
 		mesh:Destroy()
 		Voxel.weldAll(tool, handle)
@@ -89,6 +94,9 @@ function PickaxeModels.buildTool(tier: number): Tool
 			parent = tool,
 		})
 		part.Massless = true
+		if part.Material == Enum.Material.Neon then
+			Voxel.blink(part, 0.9)
+		end
 	end
 	Voxel.weldAll(tool, handle)
 	if def.glow then

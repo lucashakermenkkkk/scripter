@@ -15,6 +15,7 @@ return function(t, Shim)
 	local PetModels = Shim.require("src/shared/Models/PetModels.luau")
 	local PickaxeModels = Shim.require("src/shared/Models/PickaxeModels.luau")
 	local EggModels = Shim.require("src/shared/Models/EggModels.luau")
+	local Voxel = Shim.require("src/shared/Models/Voxel.luau")
 
 	-- an isolated container (restored at the end so later specs see no meshes)
 	local previousContainer = MeshLibrary.container
@@ -69,8 +70,13 @@ return function(t, Shim)
 				parts[d.Name] = d
 			end
 		end
-		expect(parts.primary.Color == bunny.look.primary).toBe(true)
+		expect(parts.primary.Color == Voxel.vivid(bunny.look.primary)).toBe(true)
 		expect(parts.gold.Color == Color3.fromRGB(255, 200, 40)).toBe(true)
+		-- effects: neon accents blink, the body rests on its own colour
+		expect(
+			parts.glowAccent:HasTag(Voxel.BLINK) == (parts.glowAccent.Material == roblox.Enum.Material.Neon)
+		).toBe(true)
+		expect(parts.primary:HasTag(Voxel.RAINBOW)).toBe(false)
 		-- fitted: largest side and centre match the Blender measurements
 		root.Parent = nil
 		local frame, size = model:GetBoundingBox()
@@ -91,6 +97,13 @@ return function(t, Shim)
 		for _, d in golden:GetDescendants() do
 			if d.Name == "primary" then
 				expect(d.Color == Color3.fromRGB(255, 200, 40)).toBe(true)
+				expect(d:HasTag(Voxel.BLINK)).toBe(true) -- golden shimmer
+			end
+		end
+		local rainbow = PetModels.build(bunny, 2, bunny.level)
+		for _, d in rainbow:GetDescendants() do
+			if d.Name == "primary" then
+				expect(d:HasTag(Voxel.RAINBOW)).toBe(true)
 			end
 		end
 	end)
@@ -156,7 +169,7 @@ return function(t, Shim)
 		expect(near(fresh:GetPivot().Position, Vector3.new(10, 20, 30))).toBe(true)
 		for _, d in fresh:GetDescendants() do
 			if d.Name == "spots" then
-				expect(d.Color == meadow.spots).toBe(true)
+				expect(d.Color == Voxel.vivid(meadow.spots)).toBe(true)
 			end
 		end
 	end)

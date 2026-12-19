@@ -73,13 +73,16 @@ function OreModels.build(ore: Ores.Ore, origin: Vector3, rng: Random): Model
 			name = "Gem",
 			size = Vector3.new(gemSize, gemSize, gemSize),
 			cframe = center * CFrame.new(offset),
-			color = ore.speck,
+			color = Voxel.vivid(ore.speck),
 			material = gemMaterial,
 			canCollide = false,
 			castShadow = false,
 			parent = model,
 		})
 		gem.CanQuery = false
+		if ore.glow then
+			Voxel.blink(gem, 0.6 + (i % 4) * 0.2)
+		end
 	end
 
 	if ore.glow then
@@ -133,6 +136,7 @@ function OreModels.meteor(origin: Vector3, rng: Random): Model
 			parent = model,
 		})
 		crack.CanQuery = false
+		Voxel.blink(crack, 1.4)
 	end
 	local fire = Instance.new("Fire")
 	fire.Size = 6

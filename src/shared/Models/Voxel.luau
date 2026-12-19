@@ -239,6 +239,31 @@ function Voxel.model(name: string, parent: Instance?): Model
 	return model
 end
 
+-- Punchier version of a colour for the mesh models: more saturated and a
+-- little brighter. Greys, black and white keep their look (no hue to push).
+function Voxel.vivid(color: Color3): Color3
+	local h, s, v = color:ToHSV()
+	if s < 0.12 then
+		return color
+	end
+	return Color3.fromHSV(h, math.min(1, s * 1.25 + 0.08), math.min(1, v + (1 - v) * 0.2))
+end
+
+-- Client effects (GlowController): "Blink" flashes a part towards white,
+-- "Rainbow" cycles its hue. A part's own colour is the resting colour.
+Voxel.BLINK = "Blink"
+Voxel.RAINBOW = "Rainbow"
+
+function Voxel.blink(part: BasePart, speed: number?)
+	part:SetAttribute("BlinkSpeed", speed or 1)
+	part:AddTag(Voxel.BLINK)
+end
+
+function Voxel.rainbow(part: BasePart, offset: number?)
+	part:SetAttribute("HueOffset", offset or 0)
+	part:AddTag(Voxel.RAINBOW)
+end
+
 -- Darker/lighter variants for pixel shading.
 function Voxel.shade(color: Color3, factor: number): Color3
 	return Color3.new(

@@ -76,24 +76,29 @@ return function(t, Shim)
 		expect(counts.Forge).toBe(1)
 		print(`    map: {parts} parts`)
 
-		-- classic hub dressing, with nothing uploaded yet: legacy studs and a
-		-- part-built spawn star
-		local hub = parent:FindFirstChild("World"):FindFirstChild("hub")
-		local classic = hub:FindFirstChild("Classic")
-		local towers, walls = 0, 0
-		for _, child in classic:GetChildren() do
-			if child.Name == "Tower" then
-				towers += 1
-			elseif child.Name == "Wall" then
-				walls += 1
+		-- classic hub dressing, with nothing uploaded: legacy studs and a
+		-- part-built spawn star (whatever the real AssetIds holds)
+		local emptyIds = { textures = {}, images = {}, sounds = {}, skies = {} }
+		Shim.isolated({ ["src/shared/AssetIds.luau"] = emptyIds }, function()
+			local bare = roblox.Instance.new("Folder")
+			Shim.require("src/server/World/WorldBuilder.luau").build(bare)
+			local hub = bare:FindFirstChild("World"):FindFirstChild("hub")
+			local classic = hub:FindFirstChild("Classic")
+			local towers, walls = 0, 0
+			for _, child in classic:GetChildren() do
+				if child.Name == "Tower" then
+					towers += 1
+				elseif child.Name == "Wall" then
+					walls += 1
+				end
 			end
-		end
-		expect(towers).toBe(#Worlds.list)
-		expect(walls).toBe(8)
-		local spawn = hub:FindFirstChild("HubSpawn")
-		expect(spawn.Material).toBe(roblox.Enum.Material.Plastic)
-		expect(spawn.TopSurface).toBe(roblox.Enum.SurfaceType.Studs)
-		expect(#spawn:GetChildren()).toBe(2) -- the two squares of the fallback star
+			expect(towers).toBe(#Worlds.list)
+			expect(walls).toBe(8)
+			local spawn = hub:FindFirstChild("HubSpawn")
+			expect(spawn.Material).toBe(roblox.Enum.Material.Plastic)
+			expect(spawn.TopSurface).toBe(roblox.Enum.SurfaceType.Studs)
+			expect(#spawn:GetChildren()).toBe(2) -- the two squares of the fallback star
+		end)
 	end)
 
 	it("uses the uploaded stud textures and spawn decal when they exist", function()

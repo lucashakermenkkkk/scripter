@@ -44,11 +44,11 @@ local function colorFor(b: Builder, role: string): (Color3, Enum.Material)
 	local material = Enum.Material.SmoothPlastic
 	local color: Color3
 	if role == "primary" then
-		color = look.primary
+		color = Voxel.vivid(look.primary)
 	elseif role == "secondary" then
-		color = look.secondary
+		color = Voxel.vivid(look.secondary)
 	elseif role == "accent" or role == "glowAccent" then
-		color = look.accent
+		color = Voxel.vivid(look.accent)
 		if b.glow or look.glow then
 			material = Enum.Material.Neon
 		end
@@ -486,6 +486,25 @@ function PetModels.build(def: Pets.Pet, tier: number, level: number): Model
 	end
 	if look.glow or rarity.glow then
 		Voxel.light(root, look.accent, 8, 0.8)
+	end
+	-- Client effects: neon bits blink, Rainbow bodies cycle their hue and
+	-- Golden bodies shimmer.
+	local rainbow = tier >= 2 or look.rainbow == true
+	local index = 0
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part ~= root then
+			index += 1
+			local role = MeshLibrary.role(part)
+			local body = role == "primary" or role == "secondary"
+			if body and rainbow then
+				Voxel.rainbow(part, index * 0.13)
+			elseif body and tier == 1 then
+				Voxel.blink(part, 0.5)
+				part:SetAttribute("BlinkStrength", 0.3)
+			elseif part.Material == Enum.Material.Neon then
+				Voxel.blink(part, 1 + (index % 3) * 0.25)
+			end
+		end
 	end
 	model:SetAttribute("PetId", def.id)
 	model:SetAttribute("Tier", tier)

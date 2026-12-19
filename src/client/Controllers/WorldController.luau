@@ -274,12 +274,13 @@ function WorldController.init()
 	atmosphere.Glare = 0
 	atmosphere.Haze = 1.2
 	atmosphere.Parent = Lighting
-	-- classic look: no colour grade, only a faint bloom on neon bits
+	-- classic look: no colour grade, a bloom that makes neon bits and the
+	-- GlowController flashes pop
 	bloom = Instance.new("BloomEffect")
 	bloom.Name = "ClassicBloom"
-	bloom.Intensity = 0.15
-	bloom.Size = 12
-	bloom.Threshold = 2.5
+	bloom.Intensity = 0.35
+	bloom.Size = 16
+	bloom.Threshold = 1.8
 	bloom.Parent = Lighting
 
 	titleGui = Kit.new("ScreenGui", {

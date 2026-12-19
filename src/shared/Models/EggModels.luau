@@ -42,10 +42,11 @@ function EggModels.build(egg: Eggs.Egg, scale: number?): Model
 	local mesh, meshParts = MeshLibrary.fit("egg_" .. egg.id, s)
 	if mesh then
 		local glow = egg.paidRandom or egg.minRebirths > 0
+		local shell, spots = Voxel.vivid(egg.shell), Voxel.vivid(egg.spots)
 		local roles: { [string]: { any } } = {
-			shell = { egg.shell, Enum.Material.SmoothPlastic },
-			spots = { egg.spots, Enum.Material.SmoothPlastic },
-			glow = { egg.spots, Enum.Material.Neon },
+			shell = { shell, Enum.Material.SmoothPlastic },
+			spots = { spots, if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic },
+			glow = { spots, Enum.Material.Neon },
 			gold = {
 				Color3.fromRGB(255, 200, 40),
 				if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic,
@@ -57,12 +58,13 @@ function EggModels.build(egg: Eggs.Egg, scale: number?): Model
 			part.Material = look[2]
 			part.Anchored = true
 			part.Parent = model
+			if part.Material == Enum.Material.Neon then
+				Voxel.blink(part, 0.8)
+			end
 		end
 		mesh:Destroy()
 		model:SetAttribute("Mesh", true)
-		if glow then
-			Voxel.sparkles(root, egg.spots, 5)
-		end
+		Voxel.sparkles(root, spots, if glow then 8 else 3)
 		return model
 	end
 
@@ -72,7 +74,7 @@ function EggModels.build(egg: Eggs.Egg, scale: number?): Model
 			name = "Shell" .. index,
 			size = Vector3.new(width, LAYER_HEIGHT * s, width),
 			cframe = CFrame.new(0, y + LAYER_HEIGHT * s / 2, 0),
-			color = egg.shell,
+			color = Voxel.vivid(egg.shell),
 			parent = model,
 		})
 	end
@@ -93,14 +95,18 @@ function EggModels.build(egg: Eggs.Egg, scale: number?): Model
 		local position = if onX
 			then Vector3.new(side * width / 2, y, offset)
 			else Vector3.new(offset, y, side * width / 2)
-		Voxel.block({
+		local spot = Voxel.block({
 			name = "Spot",
 			size = Vector3.new(0.55, 0.55, 0.55) * s,
 			cframe = CFrame.new(position),
-			color = egg.spots,
+			color = Voxel.vivid(egg.spots),
+			material = if egg.paidRandom or egg.minRebirths > 0 then Enum.Material.Neon else nil,
 			canCollide = false,
 			parent = model,
 		})
+		if egg.paidRandom or egg.minRebirths > 0 then
+			Voxel.blink(spot, 0.8)
+		end
 	end
 
 	if egg.paidRandom or egg.minRebirths > 0 then

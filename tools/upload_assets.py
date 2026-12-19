@@ -152,7 +152,11 @@ def decal_image_id(asset_id: int, key: str) -> int:
     try:
         info = json.loads(fetch(f"https://apis.roblox.com/asset-delivery-api/v1/assetId/{asset_id}", key))
         data = fetch(info["location"])
-    except (urllib.error.URLError, KeyError, ValueError):
+    except (urllib.error.URLError, KeyError, ValueError) as err:
+        # Keeping a Decal id leaves Textures/ImageLabels blank in game.
+        print(f"  warning: could not read asset {asset_id} ({err}); kept the Decal id. "
+              "Give the key the legacy-asset:manage scope, or resolve it in Studio "
+              "with InsertService:LoadAsset(id):FindFirstChildWhichIsA('Decal').Texture")
         return asset_id
     if data[:8] == b"\x89PNG\r\n\x1a\n":
         return asset_id  # already the image
