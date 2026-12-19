@@ -136,9 +136,17 @@ return function(t, Shim)
 		expect(Engine.waitFor(function()
 			return #profile().equipped >= 1
 		end, 2)).toBeTruthy()
+		-- followers are culled beyond 220 studs from the camera, and earlier
+		-- tests teleport the player while the fake camera stays put: bring the
+		-- camera to the character first
+		local workspace = Engine.dataModel:GetService("Workspace")
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and workspace.CurrentCamera then
+			workspace.CurrentCamera.CFrame = root.CFrame * roblox.CFrame.new(0, 6, 14)
+		end
 		Engine.changed(player, "EquippedPets", true)
-		local folder = Engine.dataModel:GetService("Workspace"):FindFirstChild("ClientPets")
 		expect(Engine.waitFor(function()
+			local folder = workspace:FindFirstChild("ClientPets")
 			return folder ~= nil and #folder:GetChildren() >= 1
 		end, 2)).toBeTruthy()
 		Windows.close()

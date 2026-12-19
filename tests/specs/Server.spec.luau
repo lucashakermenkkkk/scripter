@@ -165,6 +165,14 @@ return function(t, Shim)
 	end)
 
 	it("fuses five identical pets into a golden one", function()
+		-- the hatch test above may already have rolled a fox: count it so the
+		-- result does not depend on that roll
+		local before = 0
+		for _, pet in profile(alice).pets do
+			if pet.petId == "fox" and pet.tier == 0 then
+				before += 1
+			end
+		end
 		for _ = 1, 5 do
 			Engine.fire(alice, "AdminCommand", "pet", "fox")
 		end
@@ -186,7 +194,7 @@ return function(t, Shim)
 			end
 		end
 		expect(golden).toBe(1)
-		expect(normals).toBe(0)
+		expect(normals).toBe(before)
 	end)
 
 	it("unlocks the next world and travels through the hub", function()
