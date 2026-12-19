@@ -17,10 +17,10 @@ local Signal = require(Shared.Util.Signal)
 local MeshLibrary = {}
 
 MeshLibrary.FOLDER = "Meshes"
--- Extra turn (radians, around Y) applied to every mesh. 0 when the importer
--- keeps the FBX axes as exported; set math.pi if models show up facing
--- backwards in Studio.
-MeshLibrary.YAW = 0
+-- Extra turn (radians, around Y) applied to every mesh. The Roblox FBX
+-- importer turns the export 180 degrees (pet faces land on +Z and the
+-- MeshInfo centres come out mirrored in Z), so math.pi puts them back.
+MeshLibrary.YAW = math.pi
 -- Fires (debounced) when templates arrive, so already-built models can swap.
 MeshLibrary.Changed = Signal.new() :: Signal.Signal<>
 

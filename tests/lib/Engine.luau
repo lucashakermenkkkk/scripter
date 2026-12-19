@@ -472,6 +472,14 @@ function CollectionService:GetInstanceRemovedSignal(tag)
 	return tagSignal("removed:", tag)
 end
 
+-- Offline: uploaded meshes never arrive (like a slow network), so MeshService
+-- stays quiet and every model keeps its voxel build. Meshes.spec drives
+-- MeshService with its own loader.
+local InsertService = {}
+function InsertService:LoadAsset(_assetId)
+	return coroutine.yield()
+end
+
 local Debris = {}
 function Debris:AddItem(instance, seconds)
 	task.delay(seconds or 10, function()
@@ -496,6 +504,7 @@ function Engine.boot(Shim)
 	Shim.services.AnalyticsService = AnalyticsService
 	Shim.services.MessagingService = MessagingService
 	Shim.services.HttpService = HttpService
+	Shim.services.InsertService = InsertService
 	-- The shim's ReplicatedStorage only knows Shared: mesh templates live in a
 	-- plain folder instead.
 	Engine.replicated = roblox.Instance.new("Folder")

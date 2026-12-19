@@ -101,7 +101,9 @@ local function build(owner: Player, list: { { any } })
 				aura.Brightness = 2
 				aura.Parent = petRoot
 			end
-			petRoot.CFrame = origin
+			-- PivotTo moves every part: outside the Workspace a WeldConstraint
+			-- does not drag Part1 along, and it would lock in the wrong offset.
+			model:PivotTo(origin)
 			model.Parent = folder
 			table.insert(followers, {
 				model = model,
