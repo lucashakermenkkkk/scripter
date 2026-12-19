@@ -11,6 +11,7 @@ local AssetIds = require(Shared.AssetIds)
 local Net = require(Shared.Net)
 local Worlds = require(Shared.Config.Worlds)
 local Rarities = require(Shared.Config.Rarities)
+local Ores = require(Shared.Config.Ores)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local Reveal = require(script.Parent.Parent.UI.Reveal)
 local State = require(script.Parent.Parent.State)
@@ -134,6 +135,8 @@ function AudioController.start()
 			AudioController.play("sfx_rare", 0.6)
 		elseif kind == "success" then
 			AudioController.play("sfx_success", 0.45)
+		else
+			AudioController.play("sfx_click", 0.3, 1.2)
 		end
 	end
 	EffectsController.onEffect = function(kind: string)
@@ -142,10 +145,31 @@ function AudioController.start()
 			AudioController.play(key, 0.6)
 		end
 	end
-	Reveal.onCrack = function(level: number)
-		local rarity = Rarities.level(level)
-		AudioController.play(if rarity.glow then "sfx_hatch_rare" else "sfx_hatch", 0.7)
+	-- egg hatch: drop, wobble ticks, cracks, burst, pets spinning in
+	Reveal.onSound = function(key: string, volume: number?, pitch: number?)
+		AudioController.play(key, volume, pitch)
 	end
+	-- loot pickup: a blip per ore (brighter for rarer grades), gems, letters
+	Net.event("OreMined").OnClientEvent
+		:Connect(function(oreId: string, amount: number, gems: number, letters: { string }?)
+			local ore = Ores.byId[oreId]
+			if ore and amount > 0 then
+				local order = Rarities.get(ore.rarity).order
+				if order >= 4 then
+					AudioController.play("sfx_rare", 0.45, 1 + order * 0.03)
+				else
+					AudioController.play("sfx_success", 0.3, 1.25 + order * 0.08 + math.random() * 0.1)
+				end
+			elseif oreId == "meteor" then
+				AudioController.play("sfx_jackpot", 0.5)
+			end
+			if typeof(gems) == "number" and gems > 0 then
+				task.delay(0.15, AudioController.play, "sfx_purchase", 0.4, 1.5)
+			end
+			if typeof(letters) == "table" and #letters > 0 then
+				task.delay(0.3, AudioController.play, "sfx_rune", 0.4, 1.3)
+			end
+		end)
 	WorldController.ZoneChanged:Connect(zoneMusic)
 	zoneMusic(WorldController.zone)
 	State.watch({ "settings" }, function()

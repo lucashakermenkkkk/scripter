@@ -63,6 +63,34 @@ local function debris(position: Vector3, color: Color3, count: number, speed: nu
 	end
 end
 
+-- One-shot burst of glittering stars (rare ore breaks).
+local function sparkleBurst(position: Vector3, color: Color3, amount: number)
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one
+	anchor.CFrame = CFrame.new(position + Vector3.new(0, 1.5, 0))
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.8),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Lifetime = NumberRange.new(0.5, 1)
+	emitter.Speed = NumberRange.new(8, 16)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Rate = 0
+	emitter.Parent = anchor
+	anchor.Parent = Workspace
+	emitter:Emit(if lowGraphics then math.ceil(amount / 3) else amount)
+	Debris:AddItem(anchor, 1.5)
+end
+
 local function shake(strength: number, duration: number)
 	local camera = Workspace.CurrentCamera
 	if not camera or lowGraphics then
@@ -197,6 +225,10 @@ local function onEffect(kind: string, a: any, b: any, c: any)
 		debris(a, color, 10, 30)
 		if ore then
 			debris(a, ore.speck, 4, 36)
+			local order = Rarities.get(ore.rarity).order
+			if order >= 3 then
+				sparkleBurst(a, ore.speck, 10 + order * 5)
+			end
 		end
 		if b == "meteor" then
 			shake(1.2, 0.4)
