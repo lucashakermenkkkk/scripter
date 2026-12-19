@@ -98,10 +98,16 @@ local function hatch(player: Player, eggId: string, count: number): (boolean, st
 	end
 
 	local results: { HatchEntry } = {}
+	local slots = StatsService.get(player).equipSlots
 	for _ = 1, count do
 		local petId = Formulas.rollHatch(egg.id, luck, roll)
+		-- force: storage was checked above for the whole batch
 		local pet = petId and PetService.create(player, petId, 0, nil, true)
 		if pet then
+			-- a fresh pet follows you right away while a slot is free
+			if #profile.equipped < slots then
+				PetService.equip(player, pet.uid)
+			end
 			table.insert(
 				results,
 				{ petId = pet.petId, uid = pet.uid, chance = odds[pet.petId] or 0, level = pet.level }

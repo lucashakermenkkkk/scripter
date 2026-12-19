@@ -132,7 +132,14 @@ return function(t, Shim)
 		end
 		expect(card ~= nil).toBeTruthy()
 		Engine.click(card)
-		Engine.click(Engine.findButton(gui.Menus, "^EQUIP$"))
+		-- a freshly hatched pet is already equipped (free slot): then the
+		-- card offers UNEQUIP instead
+		local equip = Engine.findButton(gui.Menus, "^EQUIP$")
+		if equip then
+			Engine.click(equip)
+		else
+			expect(Engine.findButton(gui.Menus, "^UNEQUIP$") ~= nil).toBeTruthy()
+		end
 		expect(Engine.waitFor(function()
 			return #profile().equipped >= 1
 		end, 2)).toBeTruthy()
