@@ -84,6 +84,8 @@ function WorldService.canEnter(player: Player, zone: string): boolean
 	return profile ~= nil and Worlds.byId[zone] ~= nil and profile.worlds[zone] == true
 end
 
+local teleporting: { [Player]: boolean } = {}
+
 function WorldService.teleport(player: Player, zone: string): boolean
 	local character = player.Character
 	local registry = anchors
@@ -95,7 +97,23 @@ function WorldService.teleport(player: Player, zone: string): boolean
 		return false
 	end
 	local offset = Vector3.new(math.random(-30, 30) / 10, 0, math.random(-30, 30) / 10)
-	character:PivotTo(target.spawn + offset)
+	local destination = target.spawn + offset
+	-- With streaming on, islands ~500 studs apart are not on the client yet:
+	-- stream the destination in first so the player never lands in the void.
+	if Workspace.StreamingEnabled then
+		if teleporting[player] then
+			return false
+		end
+		teleporting[player] = true
+		pcall(function()
+			player:RequestStreamAroundAsync(destination.Position, 4)
+		end)
+		teleporting[player] = nil
+		if player.Character ~= character or character.Parent == nil then
+			return false
+		end
+	end
+	character:PivotTo(destination)
 	setZone(player, zone)
 	Remote.fire(player, "Effect", "Teleport", zone)
 	return true
@@ -151,14 +169,21 @@ function WorldService.revealMonument(ownerName: string)
 end
 
 local function onCharacter(player: Player, character: Model)
-	local profile = DataService.await(player, 30)
-	if not profile or character.Parent == nil then
+	local profile = DataService.await(player, 90)
+	-- CharacterAdded fires before the character is parented: now that the
+	-- profile is ready instantly, wait for it to enter the world first.
+	local deadline = os.clock() + 10
+	while character.Parent == nil and player.Character == character and os.clock() < deadline do
+		task.wait(0.05)
+	end
+	if character.Parent == nil then
 		return
 	end
 	-- let the default spawn settle, then move to the last visited island
 	character:WaitForChild("HumanoidRootPart", 10)
 	task.wait(0.1)
-	local zone = profile.lastWorld
+	-- no profile yet (slow DataStore): still give the player a zone in the hub
+	local zone = if profile then profile.lastWorld else Worlds.HUB_ID
 	if not WorldService.canEnter(player, zone) then
 		zone = Worlds.HUB_ID
 	end
@@ -179,14 +204,14 @@ local function scanZones()
 			if WorldService.canEnter(player, found) then
 				setZone(player, found)
 			else
-				WorldService.teleport(player, current)
+				task.spawn(WorldService.teleport, player, current) -- may yield (streaming)
 			end
 		end
 		-- void rescue: fell off an island
 		local registry = anchors
 		local zone = registry and registry.zones[WorldService.zone(player)]
 		if zone and root.Position.Y < zone.center.Y - VOID_DEPTH then
-			WorldService.teleport(player, zone.id)
+			task.spawn(WorldService.teleport, player, zone.id)
 		end
 	end
 end
@@ -194,6 +219,22 @@ end
 function WorldService.init()
 	local built = WorldBuilder.build(Workspace)
 	anchors = built
+	-- Streaming: every prop (ore node, egg stand, bobbing decor, portal ring)
+	-- arrives whole, so client animations and HP bars never see half a model.
+	-- The island containers themselves stay non-atomic and stream by area.
+	local world = Workspace:FindFirstChild("World")
+	if world then
+		for _, d in world:GetDescendants() do
+			if d:IsA("Model") and d.Parent ~= world then
+				d.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			end
+		end
+		world.DescendantAdded:Connect(function(d)
+			if d:IsA("Model") and d.Parent ~= world then
+				d.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			end
+		end)
+	end
 	for _, field in built.portals do
 		field.Touched:Connect(function(hit)
 			onPortalTouched(field, hit)

@@ -141,7 +141,9 @@ local function load(player: Player)
 	local status, profile = "error", nil
 	for attempt = 1, LOAD_ATTEMPTS + LOCK_RETRIES do
 		status, profile = claim(player)
-		if status == "ok" or not player.Parent then
+		-- No store at all (unpublished place / API access off) never recovers:
+		-- retrying only made Studio joins wait ~46 s for the temporary profile.
+		if status == "ok" or not player.Parent or store == nil then
 			break
 		end
 		if status == "locked" and attempt <= LOCK_RETRIES then

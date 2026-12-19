@@ -32,7 +32,10 @@
     },
     "Workspace": {
       "$properties": {
-        "StreamingEnabled": false,
+        "StreamingEnabled": true,
+        "StreamingMinRadius": 128,
+        "StreamingTargetRadius": 400,
+        "StreamOutBehavior": "Opportunistic",
         "Gravity": 196.2
       }
     },
