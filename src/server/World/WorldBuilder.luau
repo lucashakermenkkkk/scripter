@@ -234,8 +234,7 @@ local function buildIsland(
 	-- signpost toward the next island
 	local nextWorld = Worlds.list[world.index + 1]
 	if nextWorld then
-		local text =
-			`NEXT: {string.upper(nextWorld.name)}\n🪙 {NumberFormat.abbreviate(nextWorld.unlockCost)}`
+		local text = `NEXT: {string.upper(nextWorld.name)}\n$ {NumberFormat.abbreviate(nextWorld.unlockCost)}`
 		local signLocal = Vector3.new(0, 0, 96)
 		Structures.sign(
 			zoneFolder,
@@ -555,7 +554,7 @@ local function buildHub(folder: Folder, anchors: Anchors, runeRng: Random, nextR
 		local cf = frame * CFrame.lookAt(pos, Vector3.zero)
 		local requirement = if world.minRebirths > 0 then ` · R{world.minRebirths}+` else ""
 		local cost = if world.unlockCost > 0
-			then `🪙 {NumberFormat.abbreviate(world.unlockCost)}{requirement}`
+			then `$ {NumberFormat.abbreviate(world.unlockCost)}{requirement}`
 			else "FREE"
 		local field = Structures.portal(
 			hub,

@@ -1,6 +1,6 @@
 """Pixel Mines 3D models, built procedurally with Blender (bpy).
 
-Generates a polished "toy" version of every pet (89), pickaxe (13) and egg
+Generates a polished "toy" version of every pet (89), pickaxe shape (13), backpack (40) and egg
 (14) from the same config the game uses (build/config.json, written by
 `lune run tools/dump_config`). The proportions follow the voxel builders in
 src/shared/Models, so meshes and voxel fallbacks are interchangeable.
@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import shutil
 import subprocess
 import sys
@@ -510,6 +511,164 @@ def pickaxe(md: Model, tier: int, glow: bool) -> None:
                     md.ball("gem" if tier == 10 else "metal", (0.24, length, 0.08), (0, length * 0.45, 0), m=m, seg=12, rings=8)
 
 
+# ── backpacks ───────────────────────────────────────────────────────────────
+
+
+def backpack(md: Model, tier: int) -> None:
+    """Worn on the back: the wearer is at z < 0, the visible side faces +Z.
+
+    The world picks the silhouette (rounded pack, barrel, dome, volcano,
+    planet, crystal, temple, cube) and the slot 1-5 the gear hanging on it.
+    """
+    world, slot = (tier - 1) // 5 + 1, (tier - 1) % 5 + 1
+    k = (0.74, 0.88, 1.0, 1.1, 1.2)[slot - 1]
+    w, h, d = 1.45 * k, 1.6 * k, 0.86 * k
+    zc = d / 2
+    front = d  # z of the visible face at mid height
+    top = h / 2
+
+    # body
+    if world == 1:
+        md.box("body", (w, h, d), (0, 0, zc), r=0.3, seg=4)
+        md.box("flap", (w * 1.04, h * 0.2, d * 1.05), (0, -h * 0.42, zc), r=0.12)
+    elif world == 2:  # barrel with hoops
+        for y0, y1, r1, r2 in ((-0.5, -0.17, 0.42, 0.52), (-0.17, 0.17, 0.52, 0.52), (0.17, 0.5, 0.52, 0.42)):
+            md.cone("body", r1 * w, r2 * w, (y1 - y0) * h, (0, y0 * h, zc), seg=14, flat=(1, 1, 0.78))
+        for y in (-0.3, 0.3):
+            md.ring("metal", 0.49 * w, 0.05, (0, y * h, zc), rot=S(1, 1, 0.8))
+        front = zc + 0.52 * w * 0.78
+    elif world == 3:  # igloo dome on a snow base
+        md.ball("body", (w * 1.04, h * 1.2, d * 1.3), (0, -h * 0.1, zc), seg=20, rings=12)
+        md.box("flap", (w * 1.12, h * 0.2, d * 1.2), (0, -h * 0.46, zc), r=0.14)
+        front = zc + d * 0.62
+    elif world == 4:  # six-sided volcano
+        md.cone("body", 0.62 * w, 0.36 * w, h, (0, -top, zc), seg=6, flat=(1, 1, 0.8))
+        md.cone("flap", 0.68 * w, 0.62 * w, h * 0.16, (0, -top, zc), seg=6, flat=(1, 1, 0.8))
+        front = zc + 0.42 * w * 0.8
+    elif world == 5:  # little planet
+        md.ball("body", (w * 1.08, w * 1.08, w * 0.96), (0, 0, zc), seg=22, rings=14)
+        md.ring("flap", 0.5 * w, 0.06, (0, 0, zc), rot=S(1.04, 1, 0.94))
+        front = zc + w * 0.47
+    elif world == 6:  # faceted gem
+        md.cone("body", 0.52 * w, 0.52 * w, h * 0.56, (0, -h * 0.28, zc), seg=6, flat=(1, 1, 0.82))
+        md.cone("flap", 0.52 * w, 0.16 * w, h * 0.26, (0, h * 0.28, zc), seg=6, flat=(1, 1, 0.82))
+        md.cone("flap", 0.2 * w, 0.52 * w, h * 0.24, (0, -h * 0.52, zc), seg=6, flat=(1, 1, 0.82))
+        front = zc + 0.45 * w * 0.82
+    elif world == 7:  # small temple
+        md.box("body", (w * 0.94, h * 0.86, d), (0, 0, zc), r=0.06)
+        for side in (-1, 1):
+            for zz in (0.12, d - 0.02):
+                md.cone("flap", 0.1, 0.09, h * 0.8, (side * w * 0.47, -h * 0.4, zz), seg=10)
+        md.box("metal", (w * 1.14, 0.12, d * 1.12), (0, -h * 0.45, zc), r=0.03)
+        md.box("metal", (w * 1.14, 0.12, d * 1.12), (0, h * 0.43, zc), r=0.03)
+        md.plate("flap", [(-w * 0.56, h * 0.47), (w * 0.56, h * 0.47), (0, h * 0.47 + 0.34 * k)], d * 0.9, T(0, 0, zc))
+        top = h * 0.47 + 0.3 * k
+    else:  # apeiron: a cube breaking into smaller cubes
+        md.box("body", (w * 0.98, h * 0.82, d), (0, -0.04, zc), r=0.05)
+        for i in range(3 + slot):
+            a = i * 2.4
+            s = 0.2 + 0.05 * (i % 3)
+            md.box("flap" if i % 2 else "body", (s, s, s), (math.cos(a) * w * 0.56, math.sin(a) * h * 0.46, zc + 0.12 * (i % 3)), r=0.03, rot=RZ(i * 23) @ RY(i * 31))
+
+    # straps against the wearer's back
+    for side in ((-1, 1) if slot > 1 else (1,)):
+        x = side * w * 0.27
+        md.tube("strap", [(x, h * 0.36, 0.06), (x, h * 0.3, -0.12), (x, -h * 0.05, -0.16), (x, -h * 0.38, 0.05)], 0.07, 0.07, seg=8)
+
+    # slot gear
+    if slot == 1:  # drawstring neck
+        md.cone("strap", 0.17 * w, 0.17 * w, 0.1, (0, top - 0.03, zc), seg=12)
+        md.cone("flap", 0.15 * w, 0.27 * w, 0.24, (0, top + 0.04, zc), seg=12)
+        for side in (-1, 1):
+            md.tube("accent", [(side * 0.08, top + 0.02, zc + 0.16 * w), (side * 0.2, top - 0.22, front * 0.96), (side * 0.22, top - 0.42, front + 0.02)], 0.035, 0.035, seg=6)
+            md.ball("accent", (0.13, 0.13, 0.13), (side * 0.22, top - 0.46, front + 0.02))
+    else:  # front flap with a buckle
+        md.box("flap", (w * 0.74, h * 0.34, 0.14), (0, h * 0.17, front - 0.01), r=0.07)
+        md.box("strap", (0.17, h * 0.36, 0.08), (0, h * 0.06, front + 0.08), r=0.03)
+        md.box("metal", (0.27, 0.22, 0.09), (0, -h * 0.06, front + 0.09), r=0.04)
+    if slot >= 3:  # pocket and carry handle
+        md.box("flap", (w * 0.6, h * 0.28, 0.24), (0, -h * 0.27, front + 0.02), r=0.09)
+        md.box("accent", (w * 0.62, 0.09, 0.27), (0, -h * 0.17, front + 0.02), r=0.03)
+        md.tube("strap", [(-0.2, top - 0.05, 0.16), (-0.16, top + 0.2, 0.14), (0.16, top + 0.2, 0.14), (0.2, top - 0.05, 0.16)], 0.05, 0.05, seg=8)
+    if slot >= 4:  # bedroll on top, tanks on the sides
+        roll = T(-w * 0.52, top + 0.13, zc + 0.05) @ RZ(-90)
+        md.cone("accent", 0.21, 0.21, w * 1.04, m=roll, seg=14)
+        for t in (0.2, 0.76):
+            md.cone("strap", 0.23, 0.23, 0.09, (0, w * 1.04 * t, 0), m=roll, seg=14)
+        for side in (-1, 1):
+            x = side * (w * 0.5 + 0.12)
+            md.cone("metal", 0.14, 0.14, h * 0.42, (x, -h * 0.34, zc), seg=10)
+            md.ball("glow", (0.27, 0.2, 0.27), (x, h * 0.09, zc))
+
+    # world emblem on the flap (slot 2 and up)
+    if slot >= 2:
+        ey, ez = h * 0.22, front + 0.08
+        if world == 1:
+            for i in range(5):
+                a = i / 5 * math.tau
+                md.ball("accent", (0.15, 0.15, 0.08), (w * 0.24 + math.cos(a) * 0.1, ey + math.sin(a) * 0.1, ez))
+            md.ball("metal", (0.12, 0.12, 0.1), (w * 0.24, ey, ez + 0.03))
+        elif world == 2:
+            md.cone("accent", 0.17, 0.0, 0.26, (w * 0.24, ey - 0.13, ez), seg=4, flat=(1, 1, 0.5))
+        elif world == 3:
+            for i in range(3):
+                md.box("accent", (0.05, 0.32, 0.05), (w * 0.24, ey, ez), r=0.01, rot=RZ(i * 60))
+        elif world == 4:
+            md.cone("glow", 0.12, 0.0, 0.32, (w * 0.24, ey - 0.12, ez), seg=8, flat=(1, 1, 0.6))
+        elif world == 5:
+            star = [(math.cos(math.pi / 2 + i * math.pi / 5) * (0.17 if i % 2 == 0 else 0.075), math.sin(math.pi / 2 + i * math.pi / 5) * (0.17 if i % 2 == 0 else 0.075)) for i in range(10)]
+            md.plate("glow", star, 0.07, T(w * 0.24, ey, ez))
+        elif world == 6:
+            md.cone("glow", 0.11, 0.0, 0.18, (w * 0.24, ey, ez), seg=4)
+            md.cone("glow", 0.0, 0.11, 0.14, (w * 0.24, ey - 0.14, ez), seg=4)
+        elif world == 7:
+            for side in (-1, 1):
+                for i in range(3):
+                    md.ball("accent", (0.07, 0.15, 0.05), (w * 0.24 + side * (0.12 - i * 0.02), ey - 0.1 + i * 0.1, ez), rot=RZ(-side * 25))
+        else:
+            md.box("glow", (0.18, 0.18, 0.18), (w * 0.24, ey, ez), r=0.02, rot=RZ(45) @ RX(35))
+
+    # slot 5: the world's crown piece
+    if slot == 5:
+        crown = top + 0.32
+        if world == 1:  # sunflower
+            for i in range(10):
+                a = i / 10 * math.tau
+                md.ball("glow", (0.17, 0.4, 0.09), m=T(0, crown + 0.36, zc) @ RZ(math.degrees(a)) @ T(0, 0.32, 0), seg=10, rings=7)
+            md.ball("strap", (0.42, 0.42, 0.2), (0, crown + 0.36, zc))
+        elif world == 2:  # winged sun disc
+            md.cone("glow", 0.26, 0.26, 0.12, m=T(0, crown + 0.26, zc + 0.05) @ RX(90), seg=18)
+            for side in (-1, 1):
+                for i in range(3):
+                    md.ball("accent", (0.2, 0.86 - i * 0.16, 0.08), m=T(side * 0.24, crown + 0.26 - i * 0.12, zc) @ RZ(-side * (72 + i * 8)) @ T(0, 0.42 - i * 0.07, 0), seg=10, rings=7)
+        elif world == 3:  # ice spikes
+            for i in range(-2, 3):
+                md.cone("glow", 0.15, 0.0, 0.95 - abs(i) * 0.2, m=T(i * 0.25, crown - 0.1, zc) @ RZ(-i * 13), seg=6)
+        elif world == 4:  # erupting crater
+            md.cone("flap", 0.36, 0.28, 0.32, (0, crown - 0.1, zc), seg=6)
+            for i in range(5):
+                a = i / 5 * math.tau
+                md.cone("glow", 0.12, 0.0, 0.62 + 0.14 * (i % 2), m=T(math.cos(a) * 0.12, crown + 0.16, zc + math.sin(a) * 0.12) @ RZ(-math.cos(a) * 22) @ RX(math.sin(a) * 22), seg=7)
+        elif world == 5:  # accretion ring and moons
+            md.ring("glow", w * 0.86, 0.06, (0, 0.05, zc), rot=RZ(18) @ RX(12))
+            md.ball("accent", (0.28, 0.28, 0.28), (w * 0.82, 0.36, zc))
+            md.ball("accent", (0.18, 0.18, 0.18), (-w * 0.84, -0.2, zc + 0.16))
+        elif world == 6:  # crystal cluster
+            for i, (x, tall, lean) in enumerate(((0, 1.0, 0), (-0.3, 0.72, 20), (0.3, 0.78, -18), (-0.52, 0.45, 38), (0.52, 0.5, -36))):
+                md.cone("glow" if i % 2 == 0 else "accent", 0.16, 0.13, tall * 0.7, m=T(x, crown - 0.12, zc) @ RZ(lean), seg=6)
+                md.cone("glow" if i % 2 == 0 else "accent", 0.13, 0.0, tall * 0.3, m=T(x, crown - 0.12, zc) @ RZ(lean) @ T(0, tall * 0.7, 0), seg=6)
+        elif world == 7:  # golden wings and a bolt
+            for side in (-1, 1):
+                for i in range(4):
+                    md.ball("metal", (0.24, 1.15 - i * 0.2, 0.09), m=T(side * w * 0.42, h * 0.2 - i * 0.1, 0.12) @ RZ(-side * (38 + i * 18)) @ T(0, 0.55 - i * 0.08, 0), seg=12, rings=8)
+            md.plate("glow", [(0.08, 0.6), (-0.2, 0.18), (-0.02, 0.18), (-0.1, -0.16), (0.2, 0.3), (0.02, 0.3)], 0.1, T(0, crown + 0.12, zc))
+        else:  # halo with orbiting cubes
+            md.ring("glow", 0.62, 0.05, (0, crown + 0.36, zc))
+            for i in range(6):
+                a = i / 6 * math.tau
+                md.box("glow" if i % 2 else "accent", (0.17, 0.17, 0.17), (math.cos(a) * 0.62, crown + 0.36, zc + math.sin(a) * 0.62), r=0.02, rot=RX(35) @ RZ(45))
+
+
 # ── eggs ────────────────────────────────────────────────────────────────────
 
 
@@ -700,6 +859,13 @@ def pick_colors(p: dict) -> dict:
     }
 
 
+def bag_colors(b: dict) -> dict:
+    return {
+        "body": (b["color"], False), "flap": (shade(b["color"], 0.72), False), "strap": ((74, 50, 34), False),
+        "accent": (b["accent"], False), "glow": (b["accent"], True), "metal": ((236, 190, 80) if (b["tier"] - 1) // 5 == 6 else SILVER, False),
+    }
+
+
 def egg_colors(e: dict) -> dict:
     return {"shell": (e["shell"], False), "spots": (e["spots"], False), "glow": (e["spots"], True), "gold": (GOLD, True)}
 
@@ -817,18 +983,28 @@ def main() -> None:
     for pet in config["pets"]:
         build = ARCHETYPES.get(pet["look"]["archetype"], blob)
         jobs.append((f"pet_{pet['id']}", lambda md, p=pet, b=build: b(md, p["look"]), pet_colors(pet), pet["name"], "pets"))
+    shapes: set[int] = set()  # several pickaxe tiers share one shape
     for p in config["pickaxes"]:
-        jobs.append((f"pick_{p['tier']}", lambda md, p=p: pickaxe(md, p["tier"], p["glow"]), pick_colors(p), p["name"].replace(" Pickaxe", ""), "items"))
+        if p["mesh"] in shapes:
+            continue
+        shapes.add(p["mesh"])
+        jobs.append((f"pick_{p['mesh']}", lambda md, p=p: pickaxe(md, p["mesh"], p["glow"]), pick_colors(p), p["name"].replace(" Pickaxe", ""), "items"))
+    for b in config["backpacks"]:
+        jobs.append((f"bag_{b['tier']}", lambda md, b=b: backpack(md, b["tier"]), bag_colors(b), b["name"], "bags"))
     for e in config["eggs"]:
         jobs.append((f"egg_{e['id']}", lambda md, e=e: egg(md, e), egg_colors(e), e["name"].replace(" Egg", ""), "items"))
-    if only:
-        jobs = [j for j in jobs if j[0] in only]
+    if only:  # a key (pet_fox) or a whole family (bag)
+        jobs = [j for j in jobs if j[0] in only or j[0].split("_")[0] in only]
 
     info: dict[str, dict] = {}
-    if INFO.exists() and only:
-        pass  # partial runs keep the old file; full runs rewrite it
+    if INFO.exists() and only:  # partial runs update their own entries
+        number = r"(-?[\d.]+)"
+        vector = rf"Vector3\.new\({number}, {number}, {number}\)"
+        for m in re.finditer(rf'\["(\w+)"\] = \{{\s*size = {vector},\s*center = {vector}', INFO.read_text(encoding="utf-8")):
+            values = [float(m.group(i)) for i in range(2, 8)]
+            info[m.group(1)] = {"size": tuple(values[:3]), "center": tuple(values[3:])}
 
-    for group, cols, spacing in (("pets", 10, 6.2), ("items", 9, 6.0)):
+    for group, cols, spacing in (("pets", 10, 6.2), ("items", 9, 6.0), ("bags", 5, 4.4)):
         group_jobs = [j for j in jobs if j[4] == group]
         if not group_jobs:
             continue
@@ -848,6 +1024,8 @@ def main() -> None:
             center = (hi + lo) / 2
             if key.startswith("pick_"):
                 place(objects, x, z, center, yaw=75, pitch=-8)
+            elif group == "bags":
+                place(objects, x, z, center, yaw=212)
             else:
                 place(objects, x, z, center)
             cells.append((name[:12], x, z))
@@ -861,9 +1039,8 @@ def main() -> None:
             label(path, cells, width, height + 0.8, center)
             print(f"rendered {path.with_suffix('.jpg').relative_to(ROOT)}")
 
-    if not only:
-        write_info(info)
-        print(f"wrote {INFO.relative_to(ROOT)} ({len(info)} models)")
+    write_info(info)
+    print(f"wrote {INFO.relative_to(ROOT)} ({len(info)} models)")
 
 
 if __name__ == "__main__":

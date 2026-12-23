@@ -45,6 +45,8 @@ local function getGui(): ScreenGui
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
 		DisplayOrder = 30,
+		-- a card's content must draw above the card itself (scripts default to Global)
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Parent = Players.LocalPlayer:WaitForChild("PlayerGui"),
 	})
 	gui = created
@@ -174,22 +176,41 @@ local function rays(parent: Instance, position: UDim2, color: Color3, size: numb
 	return holder
 end
 
-type Sparkle = { label: TextLabel, phase: number, speed: number }
+type Sparkle = { bars: { Frame }, holder: Frame, phase: number, speed: number }
 
+-- Four-pointed stars made of two thin bars (the pixel font has no star glyph).
 local function sparkles(parent: Instance, color: Color3, count: number, store: { Sparkle })
 	for _ = 1, count do
-		local label = Kit.label({
-			Text = "✦",
-			Size = UDim2.fromOffset(28, 28),
+		local side = math.random(14, 26)
+		local holder = Kit.new("Frame", {
+			Name = "Sparkle",
+			Size = UDim2.fromOffset(side, side),
 			Position = UDim2.fromScale(math.random() * 1.1 - 0.05, math.random() * 0.75),
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Color = if math.random() < 0.5 then Color3.new(1, 1, 1) else color,
-			Stroke = false,
-			MaxSize = 28,
+			BackgroundTransparency = 1,
+			ZIndex = 8,
 			Parent = parent,
 		})
-		label.ZIndex = 8
-		table.insert(store, { label = label, phase = math.random() * 6, speed = 2 + math.random() * 2 })
+		local tint = if math.random() < 0.5 then Color3.new(1, 1, 1) else color
+		local bars = {}
+		for _, size in { UDim2.new(1, 0, 0, 4), UDim2.new(0, 4, 1, 0) } do
+			table.insert(
+				bars,
+				Kit.new("Frame", {
+					Size = size,
+					Position = UDim2.fromScale(0.5, 0.5),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					BackgroundColor3 = tint,
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Parent = holder,
+				})
+			)
+		end
+		table.insert(
+			store,
+			{ bars = bars, holder = holder, phase = math.random() * 6, speed = 2 + math.random() * 2 }
+		)
 	end
 end
 
@@ -361,7 +382,7 @@ function Reveal.play(entries: { Entry }, eggId: string?, title: string?)
 		})
 		card.ZIndex = 2
 		table.insert(strokes, Kit.stroke(card, rarity.color, 4))
-		Icons.pet(entry.petId, entry.tier, entry.level, UDim2.fromOffset(220, 220), card, true).Position =
+		Icons.pet(entry.petId, entry.tier, entry.level, UDim2.fromOffset(220, 220), card, 2.2 + i * 0.25).Position =
 			UDim2.fromOffset(25, 12)
 		Kit.label({
 			Text = Icons.petName(entry.petId, entry.tier),
@@ -421,8 +442,10 @@ function Reveal.play(entries: { Entry }, eggId: string?, title: string?)
 		end
 		for _, s in twinkles do
 			local wave = (math.sin(t * s.speed + s.phase) + 1) / 2
-			s.label.TextTransparency = 1 - wave
-			s.label.Rotation = wave * 45
+			for _, bar in s.bars do
+				bar.BackgroundTransparency = 1 - wave
+			end
+			s.holder.Rotation = wave * 45
 		end
 		for _, stroke in strokes do
 			stroke.Transparency = 0.5 - math.sin(t * 6) * 0.5

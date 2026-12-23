@@ -47,8 +47,11 @@ local function buyTier(player: Player, kind: "pickaxe" | "backpack", tier: numbe
 		Remote.notify(player, "You already own that!", "info")
 		return false
 	end
-	if tier ~= current + 1 then
-		Remote.notify(player, "Buy the previous tier first", "error")
+	-- Skipping ahead is fine (you pay that tier's price); the world that
+	-- sells it has to be open.
+	local world = Worlds.list[Tools.worldIndex(tier)]
+	if not profile.worlds[world.id] then
+		Remote.notify(player, `Unlock {world.name} to buy this`, "error")
 		return false
 	end
 	local price = ShopService.price(player, basePrice)

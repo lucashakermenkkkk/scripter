@@ -22,7 +22,7 @@ local player = Players.LocalPlayer
 
 local ICONS: { [string]: string } = {
 	icon_vip = "👑",
-	icon_coin = "🪙",
+	icon_coin = "$",
 	icon_pickaxe = "⛏️",
 	icon_paw = "🐾",
 	icon_clover = "🍀",

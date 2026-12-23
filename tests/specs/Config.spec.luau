@@ -68,6 +68,20 @@ return function(t, Shim)
 		end
 	end)
 
+	it("sells five pickaxes and backpacks per world at x2 then x2.5 prices", function()
+		for _, list in { Tools.pickaxes, Tools.backpacks } do
+			expect(#list).toBe(#Worlds.list * Tools.PER_WORLD)
+			expect(list[1].price).toBe(0)
+			expect(list[3].price).toBe(list[2].price * 2)
+			for i = 4, #list do
+				local ratio = list[i].price / list[i - 1].price
+				expect(math.abs(ratio - 2.5) < 0.03).toBeTruthy()
+			end
+		end
+		expect(Tools.worldIndex(5)).toBe(1)
+		expect(Tools.worldIndex(6)).toBe(2)
+	end)
+
 	it("has strictly improving pickaxes and backpacks", function()
 		for i = 2, #Tools.pickaxes do
 			local a, b = Tools.pickaxes[i - 1], Tools.pickaxes[i]

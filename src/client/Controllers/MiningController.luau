@@ -19,6 +19,7 @@ local Kit = require(script.Parent.Parent.UI.Kit)
 local Icons = require(script.Parent.Parent.UI.Icons)
 local Windows = require(script.Parent.Parent.UI.Windows)
 local State = require(script.Parent.Parent.State)
+local AnimationController = require(script.Parent.AnimationController)
 
 local C = Kit.Colors
 local player = Players.LocalPlayer
@@ -81,27 +82,6 @@ local function pick(screen: Vector2): Model?
 	return if result then nodeFrom(result.Instance) else nil
 end
 
--- Retro swing: rotate the tool grip down and back.
-local swinging = false
-local function swingTool()
-	local character = player.Character
-	local tool = character and character:FindFirstChildOfClass("Tool")
-	if not tool or swinging then
-		return
-	end
-	swinging = true
-	local base = CFrame.new(0, -1.1, 0)
-	task.spawn(function()
-		local frames = { -0.9, -1.4, -0.6, 0 }
-		for _, angle in frames do
-			tool.Grip = base * CFrame.Angles(angle, 0, 0)
-			task.wait(0.035)
-		end
-		tool.Grip = base
-		swinging = false
-	end)
-end
-
 local function floatText(position: Vector3, text: string, color: Color3, big: boolean?)
 	local anchor = Instance.new("Part")
 	anchor.Anchored = true
@@ -135,13 +115,13 @@ local function floatText(position: Vector3, text: string, color: Color3, big: bo
 end
 MiningController.floatText = floatText
 
-local function swing(node: Model)
+local function swing(node: Model, interval: number)
 	local id = node:GetAttribute("NodeId")
 	if typeof(id) ~= "number" then
 		return
 	end
 	Net.event("MineHit"):FireServer(id)
-	swingTool()
+	AnimationController.swing(interval)
 	if MiningController.onSwing then
 		MiningController.onSwing(true)
 	end
@@ -331,7 +311,7 @@ function MiningController.start()
 		end
 		if target and inReach(target) then
 			lastSwing = now
-			swing(target)
+			swing(target, 1 / rate)
 		elseif target and now - lastSwing > 1.2 then
 			lastSwing = now
 			floatText(nodeCenter(target), "Too far!", C.Red)

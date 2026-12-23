@@ -1,6 +1,7 @@
 --!nocheck
 return function(t, Shim)
 	local it, expect, describe = t.it, t.expect, t.describe
+	local Tools = Shim.require("src/shared/Config/Tools.luau")
 	local Formulas = Shim.require("src/shared/Util/Formulas.luau")
 	local Eggs = Shim.require("src/shared/Config/Eggs.luau")
 	local Ores = Shim.require("src/shared/Config/Ores.luau")
@@ -112,10 +113,11 @@ return function(t, Shim)
 
 		it("scales damage with pets, potions, skills and omni", function()
 			expect(Formulas.damage(1, 0, false, 0, 0, 1)).toBe(1)
-			expect(Formulas.damage(5, 1, false, 0, 0, 1)).toBe(36)
-			expect(Formulas.damage(5, 1, true, 0, 0, 1)).toBe(72)
-			expect(Formulas.damage(5, 1, false, 0.5, 0, 1)).toBe(54)
-			expect(Formulas.damage(999, 0, false, 0, 0, 1)).toBe(250_000)
+			local power = Tools.pickaxes[5].power
+			expect(Formulas.damage(5, 1, false, 0, 0, 1)).toBe(power * 2)
+			expect(Formulas.damage(5, 1, true, 0, 0, 1)).toBe(power * 4)
+			expect(Formulas.damage(5, 1, false, 0.5, 0, 1)).toBe(power * 3)
+			expect(Formulas.damage(999, 0, false, 0, 0, 1)).toBe(Tools.pickaxes[#Tools.pickaxes].power)
 			expect(Formulas.damage(1, 0, false, 0, 0, 1e46)).toBe(1e46)
 		end)
 

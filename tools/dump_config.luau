@@ -39,7 +39,7 @@ local function look(l)
 	return result
 end
 
-local out = { worlds = {}, ores = {}, levels = {}, pets = {}, eggs = {}, pickaxes = {} }
+local out = { worlds = {}, ores = {}, levels = {}, pets = {}, eggs = {}, pickaxes = {}, backpacks = {} }
 table.insert(out.worlds, { id = Worlds.HUB_ID, name = "Pixel Hub", index = 0, theme = theme(Worlds.HUB_THEME) })
 for _, world in Worlds.list do
 	table.insert(out.worlds, { id = world.id, name = world.name, index = world.index, theme = theme(world.theme) })
@@ -90,6 +90,16 @@ for _, pick in Tools.pickaxes do
 		head = rgb(pick.head),
 		handle = rgb(pick.handle),
 		glow = pick.glow,
+		mesh = pick.mesh,
+	})
+end
+for _, bag in Tools.backpacks do
+	table.insert(out.backpacks, {
+		tier = bag.tier,
+		name = bag.name,
+		color = rgb(bag.color),
+		accent = rgb(bag.accent),
+		glow = bag.glow,
 	})
 end
 

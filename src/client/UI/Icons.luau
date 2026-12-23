@@ -12,6 +12,8 @@ local Ores = require(Shared.Config.Ores)
 local Rarities = require(Shared.Config.Rarities)
 local NumberFormat = require(Shared.Util.NumberFormat)
 local PetModels = require(Shared.Models.PetModels)
+local BackpackModels = require(Shared.Models.BackpackModels)
+local PickaxeModels = require(Shared.Models.PickaxeModels)
 local EggModels = require(Shared.Models.EggModels)
 local MeshLibrary = require(Shared.Models.MeshLibrary)
 local OreModels = require(Shared.Models.OreModels)
@@ -63,7 +65,7 @@ function Icons.pet(
 	level: number,
 	size: UDim2,
 	parent: Instance?,
-	spin: boolean?
+	spin: (boolean | number)?
 ): GuiObject
 	local def = Pets.byId[petId]
 	if Icons.lowGraphics or not def then
@@ -90,6 +92,30 @@ function Icons.egg(eggId: string, size: UDim2, parent: Instance?, spin: boolean?
 		return EggModels.build(egg, 1)
 	end)
 	return Kit.viewport(model, size, parent, spin)
+end
+
+-- Backpack seen from behind its wearer, i.e. its good side.
+function Icons.backpack(tier: number, size: UDim2, parent: Instance?): GuiObject
+	local model = cached(`bag:{tier}`, function()
+		local bag = BackpackModels.build(tier)
+		bag:PivotTo(CFrame.Angles(0, math.pi, 0))
+		return bag
+	end)
+	return Kit.viewport(model, size, parent, false)
+end
+
+function Icons.pickaxe(tier: number, size: UDim2, parent: Instance?): GuiObject
+	local model = cached(`pick:{tier}`, function()
+		local tool = PickaxeModels.buildTool(tier)
+		local loose = Instance.new("Model")
+		for _, child in tool:GetChildren() do
+			child.Parent = loose
+		end
+		tool:Destroy()
+		loose:PivotTo(loose:GetPivot() * CFrame.Angles(0, math.rad(65), 0)) -- show the head's side
+		return loose
+	end)
+	return Kit.viewport(model, size, parent, false)
 end
 
 function Icons.ore(oreId: string, size: UDim2, parent: Instance?): GuiObject

@@ -44,7 +44,7 @@ local function build(body: Frame): () -> ()
 			Color = if ready then C.Green else C.Purple,
 			Parent = content,
 		})
-		bar.set(profile.coins / cost, `🪙 {Icons.num(profile.coins)} / {Icons.num(cost)}`)
+		bar.set(profile.coins / cost, `$ {Icons.num(profile.coins)} / {Icons.num(cost)}`)
 
 		local gains = Kit.panel({
 			Size = UDim2.new(0.5, -26, 0, 220),

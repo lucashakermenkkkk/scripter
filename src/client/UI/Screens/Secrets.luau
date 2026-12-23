@@ -1,5 +1,5 @@
 --!strict
--- "46": hidden runes found, the named secrets (hints only after discovery
+-- "Book of Findings": hidden runes found, the named secrets (hints only after discovery
 -- or a teaser) and the ladder of 46 Greek rarity levels.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -160,7 +160,7 @@ local function build(body: Frame): () -> ()
 end
 
 return {
-	title = "THE 46",
+	title = "BOOK OF FINDINGS",
 	color = C.Purple,
 	size = Vector2.new(980, 620),
 	build = build,

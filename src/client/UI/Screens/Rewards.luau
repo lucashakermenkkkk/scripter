@@ -23,7 +23,7 @@ local function rewardText(reward: Rewards.Reward): string
 		local potion = if reward.id then Shop.potionById[reward.id] else nil
 		return `{reward.amount}x {if potion then potion.name else "Potion"}`
 	elseif reward.kind == "coinsMinutes" then
-		return `🪙 {reward.amount} min`
+		return `$ {reward.amount} min`
 	end
 	return reward.kind
 end

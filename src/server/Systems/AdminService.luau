@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Pets = require(Shared.Config.Pets)
 local Rewards = require(Shared.Config.Rewards)
+local Tools = require(Shared.Config.Tools)
 local Worlds = require(Shared.Config.Worlds)
 local WordForge = require(Shared.Config.WordForge)
 local Formulas = require(Shared.Util.Formulas)
@@ -73,6 +74,26 @@ local commands: { [string]: Command } = {
 		local word = Guard.str(args[1], 200) or WordForge.TARGET
 		EconomyService.addLetters(player, Formulas.chars(Formulas.normalizeWord(word)))
 		return `letters for "{word}"`
+	end,
+	pickaxe = function(player, args)
+		local profile = DataService.get(player)
+		local tier = Guard.int(args[1], 1, #Tools.pickaxes)
+		if not profile or not tier then
+			return "unknown tier"
+		end
+		profile.pickaxe = tier
+		dirty(player, { "pickaxe" })
+		return `pickaxe = {Tools.pickaxes[tier].name}`
+	end,
+	backpack = function(player, args)
+		local profile = DataService.get(player)
+		local tier = Guard.int(args[1], 1, #Tools.backpacks)
+		if not profile or not tier then
+			return "unknown tier"
+		end
+		profile.backpack = tier
+		dirty(player, { "backpack" })
+		return `backpack = {Tools.backpacks[tier].name}`
 	end,
 	pet = function(player, args)
 		local id = Guard.key(args[1], Pets.byId)

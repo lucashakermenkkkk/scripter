@@ -25,6 +25,12 @@
         }
       }
     },
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false,
+        "RespawnTime": 3
+      }
+    },
     "StarterGui": {
       "$properties": {
         "ResetPlayerGuiOnSpawn": false

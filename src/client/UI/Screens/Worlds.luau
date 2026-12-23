@@ -89,7 +89,7 @@ local function build(body: Frame, focus: string?): () -> ()
 			})
 			local requirement = if world.minRebirths > 0 then `  ·  ♻ {world.minRebirths}+` else ""
 			Kit.label({
-				Text = if unlocked then "Unlocked" else `🪙 {Icons.num(world.unlockCost)}{requirement}`,
+				Text = if unlocked then "Unlocked" else `$ {Icons.num(world.unlockCost)}{requirement}`,
 				Size = UDim2.new(1, -330, 0, 18),
 				Position = UDim2.fromOffset(92, 52),
 				Align = Enum.TextXAlignment.Left,

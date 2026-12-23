@@ -14,6 +14,7 @@ local Net = require(Shared.Net)
 local Formulas = require(Shared.Util.Formulas)
 local Rewards = require(Shared.Config.Rewards)
 local Shop = require(Shared.Config.Shop)
+local MeshLibrary = require(Shared.Models.MeshLibrary)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local Icons = require(script.Parent.Parent.UI.Icons)
 local Windows = require(script.Parent.Parent.UI.Windows)
@@ -34,7 +35,7 @@ local MENU: { MenuButton } = {
 	{ name = "Quests", text = "QUESTS", icon = "📜", image = "icon_quest", color = C.Yellow },
 	{ name = "Rewards", text = "GIFTS", icon = "🎁", image = "icon_gift", color = C.Red },
 	{ name = "Worlds", text = "WORLDS", icon = "🗺️", image = "icon_map", color = C.Blue },
-	{ name = "Secrets", text = "46", icon = "🔮", image = "icon_rune", color = C.Purple },
+	{ name = "Secrets", text = "BOOK OF\nFINDINGS", icon = "📖", image = "icon_book", color = C.Purple },
 	{ name = "Store", text = "STORE", icon = "💎", image = "icon_store", color = C.Green },
 	{ name = "Settings", text = "", icon = "⚙️", image = "icon_settings", color = C.PanelLight },
 }
@@ -108,7 +109,7 @@ local function buildTop()
 		Parent = root,
 	})
 	Kit.list(top, 10, true, Enum.HorizontalAlignment.Center)
-	coinLabel = pill(top, C.Coin, "🪙", "icon_coin", 1)
+	coinLabel = pill(top, C.Coin, "$", "icon_coin", 1)
 	gemLabel = pill(top, C.Gem, "💎", "icon_gem", 2)
 	rebirthLabel = pill(top, C.Purple, "♻️", "icon_rebirth", 3)
 end
@@ -128,7 +129,25 @@ local function buildBag()
 		BackgroundTransparency = 1,
 		Parent = holder,
 	})
-	Kit.icon("icon_bag", "🎒", UDim2.fromScale(1, 1), iconHolder)
+	-- the backpack you are wearing, in 3D
+	local shownBag = 0
+	local function refreshBag(force: boolean?)
+		local profile = State.profile
+		local tier = if profile then profile.backpack else 1
+		if tier == shownBag and not force then
+			return
+		end
+		shownBag = tier
+		Kit.clear(iconHolder)
+		Icons.backpack(tier, UDim2.fromScale(1, 1), iconHolder)
+	end
+	refreshBag()
+	State.watch({ "backpack" }, function()
+		refreshBag()
+	end)
+	MeshLibrary.Changed:Connect(function()
+		refreshBag(true)
+	end)
 	bagBar = Kit.bar({
 		Size = UDim2.new(1, -200, 0, 28),
 		Position = UDim2.fromOffset(60, 17),
@@ -186,6 +205,13 @@ local function buildMenu()
 		text.Text = entry.text
 		text.Size = UDim2.new(1, -6, 0, 16)
 		text.Position = UDim2.new(0, 3, 1, -22)
+		if string.find(entry.text, "\n") then
+			-- two-line names: a slightly smaller icon makes room
+			iconHolder.Size = UDim2.fromOffset(38, 38)
+			iconHolder.Position = UDim2.new(0.5, 0, 0, 4)
+			text.Size = UDim2.new(1, -4, 0, 28)
+			text.Position = UDim2.new(0, 2, 1, -33)
+		end
 		local badge = Kit.new("Frame", {
 			Name = "Badge",
 			Size = UDim2.fromOffset(26, 26),

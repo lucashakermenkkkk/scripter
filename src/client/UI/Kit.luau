@@ -401,7 +401,9 @@ function Kit.icon(key: string, fallback: string, size: UDim2, parent: Instance?)
 end
 
 -- 3D model preview (pets, eggs) inside a ViewportFrame.
-function Kit.viewport(model: Model, size: UDim2, parent: Instance?, spin: boolean?): ViewportFrame
+-- `spin`: true turns forever; a number turns for that many seconds, slows
+-- down and stops with the model facing the camera.
+function Kit.viewport(model: Model, size: UDim2, parent: Instance?, spin: (boolean | number)?): ViewportFrame
 	local viewport = Kit.new("ViewportFrame", {
 		Name = "Viewport",
 		Size = size,
@@ -424,7 +426,21 @@ function Kit.viewport(model: Model, size: UDim2, parent: Instance?, spin: boolea
 		camera.CFrame = CFrame.lookAt(cf.Position + offset, cf.Position)
 	end
 	place(angle)
-	if spin then
+	if typeof(spin) == "number" then
+		local elapsed = 0
+		local connection: RBXScriptConnection
+		connection = RunService.RenderStepped:Connect(function(dt)
+			elapsed += dt
+			local t = math.clamp(elapsed / spin, 0, 1)
+			local ok = pcall(place, math.pi + (1 - t) ^ 3 * math.pi * 6)
+			if not ok or t >= 1 then
+				connection:Disconnect()
+			end
+		end)
+		viewport.Destroying:Connect(function()
+			connection:Disconnect()
+		end)
+	elseif spin then
 		local connection: RBXScriptConnection
 		connection = RunService.RenderStepped:Connect(function(dt)
 			angle += dt * 0.9

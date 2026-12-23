@@ -131,10 +131,12 @@ return function(t, Shim)
 		expect(profile(alice).tutorial).toBe(3)
 	end)
 
-	it("buys tools in order with coins", function()
+	it("sells tools for coins, only from unlocked worlds", function()
 		Engine.fire(alice, "BuyPickaxe", 3)
 		expect(profile(alice).pickaxe).toBe(1)
 		Engine.fire(alice, "AdminCommand", "coins", 1e7)
+		Engine.fire(alice, "BuyPickaxe", 6) -- Dusty Dunes is still locked
+		expect(profile(alice).pickaxe).toBe(1)
 		Engine.fire(alice, "BuyPickaxe", 2)
 		Engine.fire(alice, "BuyBackpack", 2)
 		expect(profile(alice).pickaxe).toBe(2)
@@ -373,6 +375,41 @@ return function(t, Shim)
 		expect(alice:GetAttribute("VIP")).toBe(true)
 		StatsService.refresh(alice)
 		expect(StatsService.get(alice).coinMultiplier > before).toBe(true) -- +25% VIP coins
+	end)
+
+	it("spawns everyone on the shared R15 rig at R6 height and respawns the dead", function()
+		local body = Engine.avatarRules.AvatarRules.AvatarBodyRules
+		expect(body.AvatarType).toBe(roblox.Enum.GameAvatarType.R15)
+		expect(body.CustomWorldHeight).toBe(roblox.NumberRange.new(5, 5))
+		local animation = Engine.avatarRules.AvatarRules.AvatarAnimationRules
+		expect(animation.AnimationPacksMode).toBe(roblox.Enum.AvatarSettingsAnimationPacksMode.StandardR15)
+		local players = Engine.dataModel:GetService("Players")
+		expect(players.CharacterAutoLoads).toBe(false)
+		players.RespawnTime = 0.1
+		local old = alice.Character
+		old:FindFirstChildOfClass("Humanoid").Health = 0
+		expect(Engine.waitFor(function()
+			return alice.Character ~= old
+		end, 3)).toBeTruthy()
+	end)
+
+	it("puts every pickaxe tier in the player's hand", function()
+		local Tools = Shim.require("src/shared/Config/Tools.luau")
+		local owned = profile(alice).pickaxe
+		for tier = 1, #Tools.pickaxes do
+			profile(alice).pickaxe = tier
+			system("ToolService").sync(alice)
+			local held = {}
+			for _, child in alice.Character:GetChildren() do
+				if child:IsA("Tool") then
+					table.insert(held, child)
+				end
+			end
+			expect(#held).toBe(1)
+			expect(held[1]:GetAttribute("Tier")).toBe(tier)
+			expect(held[1]:FindFirstChild("Handle") ~= nil).toBeTruthy()
+		end
+		profile(alice).pickaxe = owned
 	end)
 
 	it("saves on leave (serializable, lock released) and restores on rejoin", function()

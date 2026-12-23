@@ -88,7 +88,7 @@ for _, spec in
 	{
 		{ "Players", { "PlayerAdded", "PlayerRemoving", "PlayerMembershipChanged" } },
 		{ "Player", { "CharacterAdded", "CharacterRemoving" } },
-		{ "RunService", { "Heartbeat", "Stepped", "RenderStepped" } },
+		{ "RunService", { "Heartbeat", "Stepped", "RenderStepped", "PreSimulation" } },
 		{ "Part", { "Touched", "TouchEnded" } },
 		{ "SpawnLocation", { "Touched", "TouchEnded" } },
 		{ "ProximityPrompt", { "Triggered", "PromptShown", "PromptHidden" } },
@@ -155,6 +155,11 @@ roblox.implementMethod("Players", "GetNameFromUserIdAsync", function(_, userId)
 end)
 roblox.implementMethod("Player", "Kick", function(player, message)
 	table.insert(Engine.kicks, { player = player, message = message })
+end)
+Engine.avatarRules = nil -- rules of the last spawn
+roblox.implementMethod("Player", "LoadCharacterWithAvatarRulesAsync", function(player, rules)
+	Engine.avatarRules = rules
+	Engine.spawnCharacter(player)
 end)
 roblox.implementMethod("Player", "IsInGroup", function()
 	return false
@@ -619,7 +624,9 @@ function Engine.addPlayer(userId: number, name: string, prepare: ((any) -> ())?)
 	end
 	player.Parent = players()
 	players().PlayerAdded:Fire(player)
-	Engine.spawnCharacter(player)
+	if not player.Character then -- CharacterService spawns players itself
+		Engine.spawnCharacter(player)
+	end
 	return player
 end
 

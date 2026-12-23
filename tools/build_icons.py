@@ -189,6 +189,23 @@ def rune(i: Icon):
     i.line([(16, 18), (10, 22)], TEAL_L, 2)
 
 
+def book(i: Icon):
+    """Book of Findings: leather tome with a glowing rune."""
+    i.poly([(8, 3), (26, 3), (26, 25), (8, 25), (5, 27), (5, 6)], BROWN_D)  # back cover + spine
+    i.rect((8, 23, 26, 28), PAPER)  # page block
+    i.line([(8, 25), (26, 25)], PAPER_D)
+    i.line([(8, 27), (26, 27)], PAPER_D)
+    i.rect((5, 28, 26, 29), BROWN_D)
+    i.rect((9, 3, 26, 23), BROWN)  # front cover
+    i.rect((9, 3, 10, 23), BROWN_L)
+    for x, y in ((24, 3), (24, 21)):
+        i.rect((x, y, 26, y + 2), GOLD)  # corners
+    i.poly([(18, 6), (23, 13), (18, 20), (13, 13)], GOLD)
+    i.poly([(18, 8), (21, 13), (18, 18), (15, 13)], TEAL)
+    i.line([(18, 10), (18, 16)], WHITE)
+    i.poly([(20, 23), (23, 23), (23, 30), (21, 28), (20, 30)], RED)  # ribbon
+
+
 def store(i: Icon):
     i.arc((10, 2, 21, 14), 180, 360, GREEN_D, 2)  # handles
     i.poly([(5, 9), (26, 9), (28, 29), (3, 29)], GREEN)
@@ -278,6 +295,7 @@ ICONS = {
     "gift": gift,
     "map": worldmap,
     "rune": rune,
+    "book": book,
     "store": store,
     "settings": settings,
     "vip": vip,

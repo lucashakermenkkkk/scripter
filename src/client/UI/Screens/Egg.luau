@@ -78,7 +78,7 @@ local function build(body: Frame, eggId: string): () -> ()
 	})
 	local priceText = if egg.currency == "gems"
 		then `💎 {Icons.num(egg.price)}`
-		else `🪙 {Icons.num(egg.price)}`
+		else `$ {Icons.num(egg.price)}`
 	Kit.label({
 		Text = priceText .. (if egg.minRebirths > 0 then `  ·  ♻ {egg.minRebirths}+` else ""),
 		Size = UDim2.new(1, -20, 0, 20),

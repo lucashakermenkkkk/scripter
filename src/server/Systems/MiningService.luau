@@ -319,6 +319,11 @@ local function hit(player: Player, node: Node): boolean
 		bagFull(player)
 		return false
 	end
+	-- every client animates the swing from this counter (auto mine included)
+	local character = player.Character
+	if character then
+		character:SetAttribute("Swing", ((character:GetAttribute("Swing") :: number?) or 0) + 1)
+	end
 	local crit = roll() < stats.critChance
 	local dealt = if node.meteor then 1 else stats.damage
 	if crit then

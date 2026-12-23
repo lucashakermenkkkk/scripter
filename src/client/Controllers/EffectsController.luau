@@ -151,7 +151,7 @@ local function coinShower(count: number)
 	local n = math.clamp(count, 3, if lowGraphics then 6 else 16)
 	for i = 1, n do
 		local coin = Kit.label({
-			Text = "🪙",
+			Text = "$",
 			Size = UDim2.fromOffset(34, 34),
 			Position = UDim2.new(0.5, math.random(-160, 160), 1, -110 - math.random(0, 60)),
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -179,7 +179,7 @@ local function onOreMined(
 		return
 	end
 	if oreId == "meteor" then
-		MiningController.floatText(pos, `+{Icons.num(coins)} 🪙`, C.Coin, true)
+		MiningController.floatText(pos, `+{Icons.num(coins)} $`, C.Coin, true)
 	else
 		local ore = Ores.byId[oreId]
 		if ore and amount > 0 then

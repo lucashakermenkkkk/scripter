@@ -185,7 +185,7 @@ end
 -- ── Egg stands ───────────────────────────────────────────────────────────
 
 local function priceText(egg: Eggs.Egg): string
-	local symbol = if egg.currency == "gems" then "💎" else "🪙"
+	local symbol = if egg.currency == "gems" then "💎" else "$"
 	return `{symbol} {NumberFormat.abbreviate(egg.price)}`
 end
 

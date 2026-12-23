@@ -217,6 +217,22 @@ function NotifyController.init()
 		Parent = root,
 	})
 
+	-- The event banner lives in its own gui under the menus (Windows is 10):
+	-- toasts stay on top, but an open window always covers the banner.
+	local eventGui = Kit.new("ScreenGui", {
+		Name = "EventBanner",
+		ResetOnSpawn = false,
+		DisplayOrder = 3,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Parent = playerGui,
+	})
+	local eventRoot = Kit.new("Frame", {
+		Name = "Root",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Parent = eventGui,
+	})
+	Windows.autoScale(eventRoot, Vector2.new(1280, 760), 0.55)
 	banner = Kit.panel({
 		Name = "EventBanner",
 		Size = UDim2.fromOffset(420, 40),
@@ -224,7 +240,7 @@ function NotifyController.init()
 		AnchorPoint = Vector2.new(0.5, 0),
 		Color = C.OrangeDark,
 		Visible = false,
-		Parent = root,
+		Parent = eventRoot,
 	})
 	bannerLabel = Kit.label({
 		Text = "",
@@ -241,7 +257,7 @@ function NotifyController.init()
 		AnchorPoint = Vector2.new(0.5, 0),
 		Color = C.Yellow,
 		MaxSize = 11,
-		Parent = root,
+		Parent = eventRoot,
 	})
 	uniqueLabel.Visible = false
 end

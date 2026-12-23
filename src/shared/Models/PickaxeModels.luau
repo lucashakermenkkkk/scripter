@@ -32,7 +32,7 @@ function PickaxeModels.buildTool(tier: number): Tool
 	})
 	handle.Massless = true
 
-	local mesh, meshParts = MeshLibrary.fit("pick_" .. tier, 1, handle.CFrame)
+	local mesh, meshParts = MeshLibrary.fit("pick_" .. def.mesh, 1, handle.CFrame)
 	if mesh then
 		handle.Transparency = 1
 		local head = Voxel.vivid(def.head)

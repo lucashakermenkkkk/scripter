@@ -94,7 +94,7 @@ return function(t, Shim)
 
 		Windows.open("Shop", "pickaxe")
 		task.wait(0.05)
-		local buy = Engine.findButton(gui.Menus, "🪙")
+		local buy = Engine.findButton(gui.Menus, "^%$ 50$") -- the second pickaxe
 		expect(buy ~= nil).toBeTruthy()
 		Engine.click(buy)
 		expect(Engine.waitFor(function()
@@ -238,7 +238,9 @@ return function(t, Shim)
 			uniqueOwner = "Somebody",
 		})
 		task.wait(1.2)
-		expect(gui.Notifications.Root.EventBanner.Visible).toBe(true)
+		expect(gui.EventBanner.Root.EventBanner.Visible).toBe(true)
+		-- any open window has to cover the banner
+		expect(gui.EventBanner.DisplayOrder < gui.Menus.DisplayOrder).toBeTruthy()
 	end)
 
 	it("leaves without client or server errors", function()

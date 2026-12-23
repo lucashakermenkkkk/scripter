@@ -5,6 +5,7 @@
 local Config = script.Parent.Parent.Config
 local Game = require(Config.Game)
 local Pets = require(Config.Pets)
+local Tools = require(Config.Tools)
 local Types = require(script.Parent.Parent.Types)
 
 type Profile = Types.Profile
@@ -139,8 +140,8 @@ function ProfileSchema.reconcile(data: any, now: number): Profile
 	migrated.gems = math.max(0, finite(migrated.gems, 0))
 	migrated.totalCoins = math.max(0, finite(migrated.totalCoins, 0))
 	migrated.rebirths = math.max(0, math.floor(finite(migrated.rebirths, 0)))
-	migrated.pickaxe = math.max(1, math.floor(finite(migrated.pickaxe, 1)))
-	migrated.backpack = math.max(1, math.floor(finite(migrated.backpack, 1)))
+	migrated.pickaxe = math.clamp(math.floor(finite(migrated.pickaxe, 1)), 1, #Tools.pickaxes)
+	migrated.backpack = math.clamp(math.floor(finite(migrated.backpack, 1)), 1, #Tools.backpacks)
 	migrated.worlds.meadow = true
 	-- Recount the bag so oreCount can never drift from the ore table.
 	local count = 0
