@@ -1,7 +1,8 @@
 --!strict
 -- The Word Forge: players assemble a word from letter tiles they found while
 -- mining. The closer the word is to the 46-letter TARGET, the higher the Greek
--- rarity level inscribed on the chosen pet. Typing the exact word grants the
+-- rarity level inscribed on the chosen pet. Typing the exact word (Portuguese
+-- or English spelling) grants the
 -- unique pet — but only to the very first player in the whole game.
 
 export type Letter = {
@@ -39,6 +40,9 @@ end
 return table.freeze({
 	TARGET = "pneumoultramicroscopicossilicovulcanoconiótico",
 	TARGET_LENGTH = 46,
+	-- The same word in English (45 letters, no accent): spelling either one
+	-- exactly wins the unique pet, and closeness counts towards the nearest.
+	TARGET_ENGLISH = "pneumonoultramicroscopicsilicovolcanoconiosis",
 	letters = letters,
 	byChar = byChar,
 	SPECIAL_LETTER = "ó",

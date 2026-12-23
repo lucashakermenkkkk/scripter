@@ -66,6 +66,9 @@ palavra, e existem só dois caminhos para consegui-la:
   **Forty-Six** (+46 % em TUDO).
 - O código **`FORTYSIX`** dá 46 gemas.
 - A forja aceita no máximo 46 letras por inscrição.
+- A grafia em inglês, `pneumonoultramicroscopicsilicovolcanoconiosis` (45
+  letras, sem acento), também vale como palavra exata e ganha o pet único.
+- Em português sem o acento, a forja avisa que falta a peça rara **Ó**.
 - Os anúncios de rebirth também disparam no rebirth 46.
 
 ## Ideias para eventos futuros (live-ops)

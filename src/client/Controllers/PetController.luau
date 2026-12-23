@@ -61,7 +61,7 @@ local function rarityTag(model: Model, root: BasePart, level: number, unique: bo
 		Parent = root,
 	})
 	local label = Kit.label({
-		Text = if unique then "✦ APEIRON ✦" else string.upper(rarity.name),
+		Text = if unique then "* APEIRON *" else string.upper(rarity.name),
 		Size = UDim2.fromScale(1, 1),
 		Color = rarity.color,
 		MaxSize = 12,

@@ -18,6 +18,7 @@ local ORDER = {
 	"EffectsController",
 	"TutorialController",
 	"AudioController",
+	"CutsceneController",
 }
 
 local loaded: { { name: string, module: Controller } } = {

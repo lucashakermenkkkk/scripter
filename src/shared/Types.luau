@@ -71,6 +71,7 @@ export type Profile = {
 	respecs: number,
 	runes: { [string]: boolean }, -- found hidden runes (index as string)
 	secrets: { [string]: boolean },
+	scenes: { [string]: boolean }, -- zones whose camera scene was already shown
 	bestForged: number, -- highest level ever inscribed
 	inscriptions: number,
 }

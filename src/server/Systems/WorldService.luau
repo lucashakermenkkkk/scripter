@@ -241,6 +241,16 @@ function WorldService.init()
 		end)
 	end
 
+	-- The client played a zone's camera scene: remember it (cosmetic only).
+	Remote.on("SceneSeen", 2, 10, function(player: Player, zone: unknown)
+		local id = Guard.str(zone, 32)
+		local profile = DataService.get(player)
+		if id and built.zones[id] and profile and not profile.scenes[id] then
+			profile.scenes[id] = true
+			DataService.markDirty(player, "scenes")
+		end
+	end)
+
 	-- Travel from the Worlds menu (only to unlocked zones).
 	Remote.on("Travel", 1, 3, function(player: Player, zone: unknown)
 		local id = Guard.str(zone, 32)

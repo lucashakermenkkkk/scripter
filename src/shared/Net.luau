@@ -32,6 +32,7 @@ export type EventName =
 	| "UpgradeSkill"
 	| "RespecSkills"
 	| "AdminCommand"
+	| "SceneSeen"
 	-- server -> client
 	| "Data"
 	| "Stats"
@@ -70,6 +71,7 @@ local EVENTS: { EventName } = {
 	"UpgradeSkill",
 	"RespecSkills",
 	"AdminCommand",
+	"SceneSeen",
 	"Data",
 	"Stats",
 	"Notify",

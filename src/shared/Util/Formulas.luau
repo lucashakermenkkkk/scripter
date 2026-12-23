@@ -556,16 +556,26 @@ function Formulas.editDistance(a: { string }, b: { string }): number
 	return prev[m + 1]
 end
 
-local TARGET_CHARS = Formulas.chars(WordForge.TARGET)
+local TARGETS = { Formulas.chars(WordForge.TARGET), Formulas.chars(WordForge.TARGET_ENGLISH) }
 
 -- 1.0 = the exact word, 0.0 = nothing in common.
 function Formulas.closeness(word: string): number
-	local distance = Formulas.editDistance(Formulas.chars(word), TARGET_CHARS)
-	return math.clamp(1 - distance / #TARGET_CHARS, 0, 1)
+	local chars = Formulas.chars(word)
+	local best = 0
+	for _, target in TARGETS do
+		best = math.max(best, 1 - Formulas.editDistance(chars, target) / #target)
+	end
+	return math.clamp(best, 0, 1)
 end
 
 function Formulas.isExactWord(word: string): boolean
-	return word == WordForge.TARGET
+	return word == WordForge.TARGET or word == WordForge.TARGET_ENGLISH
+end
+
+-- The Portuguese word with a plain "o" where the rare accented tile belongs.
+function Formulas.missesAccent(word: string): boolean
+	local special = WordForge.SPECIAL_LETTER
+	return word == (string.gsub(WordForge.TARGET, special, "o")) and word ~= WordForge.TARGET
 end
 
 -- Closeness -> Greek level (1..45). Quadratic so the last letters matter most.

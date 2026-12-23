@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local AssetIds = require(Shared.AssetIds)
 local Net = require(Shared.Net)
 local Worlds = require(Shared.Config.Worlds)
 local Formulas = require(Shared.Util.Formulas)
@@ -13,6 +14,35 @@ local Windows = require(script.Parent.Parent.Windows)
 local State = require(script.Parent.Parent.Parent.State)
 
 local C = Kit.Colors
+
+local PICTURE = Vector2.new(112, 72)
+
+-- A photo of the zone (assets/images/world_<id>.png, taken in the game); its
+-- ground colours stand in until the picture is there.
+local function picture(zone: string, theme: Worlds.WorldTheme, unlocked: boolean, parent: Instance)
+	local holder = Kit.new("Frame", {
+		Name = "Picture",
+		Size = UDim2.fromOffset(PICTURE.X, PICTURE.Y),
+		Position = UDim2.new(0, 10, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = theme.ground,
+		Parent = parent,
+	})
+	Kit.corner(holder)
+	Kit.stroke(holder, C.Ink, 3)
+	local image = AssetIds.images["world_" .. zone]
+	if image and image ~= "" then
+		local photo = Kit.new("ImageLabel", {
+			Image = image,
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Crop,
+			ImageColor3 = if unlocked then Color3.new(1, 1, 1) else Color3.fromRGB(150, 150, 165),
+			Parent = holder,
+		})
+		Kit.corner(photo)
+	end
+end
 
 local function build(body: Frame, focus: string?): () -> ()
 	local list = Kit.scroll({ Size = UDim2.fromScale(1, 1), Parent = body })
@@ -26,23 +56,34 @@ local function build(body: Frame, focus: string?): () -> ()
 		end
 		Kit.clear(list, true)
 		local hub = Kit.panel({
-			Size = UDim2.new(1, -12, 0, 70),
+			Size = UDim2.new(1, -12, 0, 92),
 			Color = C.PanelLight,
 			LayoutOrder = 0,
 			Parent = list,
 		})
+		picture(Worlds.HUB_ID, Worlds.HUB_THEME, true, hub)
 		Kit.label({
-			Text = "PIXEL HUB — eggs, forge, temple, shrine, leaderboards",
-			Size = UDim2.new(1, -240, 0, 22),
-			Position = UDim2.fromOffset(16, 24),
+			Text = "Pixel Hub",
+			Size = UDim2.new(1, -374, 0, 24),
+			Position = UDim2.fromOffset(136, 18),
 			Align = Enum.TextXAlignment.Left,
-			MaxSize = 13,
+			Color = C.Yellow,
+			MaxSize = 16,
+			Parent = hub,
+		})
+		Kit.label({
+			Text = "Rare eggs, forge, temple",
+			Size = UDim2.new(1, -374, 0, 18),
+			Position = UDim2.fromOffset(136, 52),
+			Align = Enum.TextXAlignment.Left,
+			Color = C.TextDim,
+			MaxSize = 12,
 			Parent = hub,
 		})
 		Kit.button({
 			Text = "GO",
 			Color = C.Blue,
-			Size = UDim2.fromOffset(180, 50),
+			Size = UDim2.fromOffset(220, 56),
 			Position = UDim2.new(1, -12, 0.5, 0),
 			AnchorPoint = Vector2.new(1, 0.5),
 			Parent = hub,
@@ -63,35 +104,21 @@ local function build(body: Frame, focus: string?): () -> ()
 			if focus == world.id then
 				Kit.stroke(row, C.Yellow, 4)
 			end
-			local swatch = Kit.new("Frame", {
-				Size = UDim2.fromOffset(64, 64),
-				Position = UDim2.fromOffset(14, 14),
-				BackgroundColor3 = world.theme.ground,
-				Parent = row,
-			})
-			Kit.corner(swatch)
-			Kit.stroke(swatch, C.Ink, 3)
-			Kit.new("Frame", {
-				Size = UDim2.fromScale(1, 0.45),
-				Position = UDim2.fromScale(0, 0.55),
-				BackgroundColor3 = world.theme.groundSide,
-				BorderSizePixel = 0,
-				Parent = swatch,
-			})
+			picture(world.id, world.theme, unlocked, row)
 			Kit.label({
 				Text = `{world.index}. {world.name}`,
-				Size = UDim2.new(1, -330, 0, 24),
-				Position = UDim2.fromOffset(92, 18),
+				Size = UDim2.new(1, -374, 0, 24),
+				Position = UDim2.fromOffset(136, 18),
 				Align = Enum.TextXAlignment.Left,
-				Color = world.theme.accent,
+				Color = world.theme.accent:Lerp(Color3.new(1, 1, 1), 0.4),
 				MaxSize = 16,
 				Parent = row,
 			})
 			local requirement = if world.minRebirths > 0 then `  ·  ♻ {world.minRebirths}+` else ""
 			Kit.label({
 				Text = if unlocked then "Unlocked" else `$ {Icons.num(world.unlockCost)}{requirement}`,
-				Size = UDim2.new(1, -330, 0, 18),
-				Position = UDim2.fromOffset(92, 52),
+				Size = UDim2.new(1, -374, 0, 18),
+				Position = UDim2.fromOffset(136, 52),
 				Align = Enum.TextXAlignment.Left,
 				Color = C.TextDim,
 				MaxSize = 12,

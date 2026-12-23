@@ -334,7 +334,7 @@ local function buildInventory(container: Frame): () -> ()
 			if pet.tier == 1 then
 				table.insert(badges, "★")
 			elseif pet.tier == 2 then
-				table.insert(badges, "✦")
+				table.insert(badges, "*")
 			end
 			if #badges > 0 then
 				Kit.label({

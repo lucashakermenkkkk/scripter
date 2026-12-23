@@ -55,10 +55,18 @@ return function(t, Shim)
 		it("is 1 for the exact word and drops with every mistake", function()
 			expect(Formulas.closeness(TARGET)).toBe(1)
 			expect(Formulas.isExactWord(TARGET)).toBe(true)
+			-- the English spelling wins too, and its letters all have tiles
+			local english = "pneumonoultramicroscopicsilicovolcanoconiosis"
+			expect(Formulas.isExactWord(english)).toBe(true)
+			expect(Formulas.closeness(english)).toBe(1)
+			expect(Formulas.letterCounts(english) ~= nil).toBeTruthy()
+			expect(Formulas.isExactWord(string.sub(english, 2))).toBe(false)
 			local noAccent = "pneumoultramicroscopicossilicovulcanoconiotico"
+			expect(Formulas.missesAccent(noAccent)).toBe(true)
+			expect(Formulas.missesAccent(TARGET)).toBe(false)
 			expect(Formulas.isExactWord(noAccent)).toBe(false)
 			expect(Formulas.closeness(noAccent)).toBeCloseTo(45 / 46)
-			expect(Formulas.closeness("pneumo")).toBeCloseTo(6 / 46)
+			expect(Formulas.closeness("pneumo")).toBeCloseTo(6 / 45)
 		end)
 
 		it("maps closeness to levels 1..45, hardest at the top", function()

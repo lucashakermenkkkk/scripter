@@ -15,6 +15,7 @@ local Rewards = require(Shared.Config.Rewards)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local Windows = require(script.Parent.Parent.UI.Windows)
 local State = require(script.Parent.Parent.State)
+local CutsceneController = require(script.Parent.CutsceneController)
 
 local C = Kit.Colors
 local player = Players.LocalPlayer
@@ -105,7 +106,12 @@ end
 
 local function update()
 	local tutorialStep = Rewards.tutorial[step()]
-	if not tutorialStep or tutorialStep.target == "" or Windows.current() ~= nil then
+	if
+		not tutorialStep
+		or tutorialStep.target == ""
+		or Windows.current() ~= nil
+		or CutsceneController.isActive()
+	then
 		beam.Enabled = false
 		arrowGui.Enabled = false
 		return

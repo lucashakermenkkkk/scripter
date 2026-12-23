@@ -54,7 +54,7 @@ local function buildSecrets(container: Frame)
 			Parent = list,
 		})
 		Kit.label({
-			Text = if found then "✦ " .. secret.name else "??? " .. string.rep("?", #secret.name % 6 + 3),
+			Text = if found then "* " .. secret.name else "??? " .. string.rep("?", #secret.name % 6 + 3),
 			Size = UDim2.new(1, -20, 0, 22),
 			Position = UDim2.fromOffset(10, 10),
 			Align = Enum.TextXAlignment.Left,
@@ -88,7 +88,7 @@ local function buildLadder(container: Frame)
 			Parent = list,
 		})
 		local label = Kit.label({
-			Text = `{level.level}. {level.name}{if level.level == 46 then " ✦" else ""}`,
+			Text = `{level.level}. {level.name}{if level.level == 46 then " *" else ""}`,
 			Size = UDim2.new(1, -16, 1, -12),
 			Position = UDim2.fromOffset(8, 6),
 			Align = Enum.TextXAlignment.Left,

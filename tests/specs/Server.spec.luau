@@ -241,10 +241,11 @@ return function(t, Shim)
 		expect(Engine.waitFor(function()
 			return profile(bob) ~= nil and bob:GetAttribute("Zone") ~= nil
 		end, 3)).toBeTruthy()
-		Engine.fire(alice, "AdminCommand", "letters", WordForge.TARGET)
+		-- Alice wins with the English spelling, Bob arrives late with the other
+		Engine.fire(alice, "AdminCommand", "letters", WordForge.TARGET_ENGLISH)
 		task.wait(2.1)
 		local pet = profile(alice).pets[2]
-		local result = Engine.invoke(alice, "Inscribe", pet.uid, WordForge.TARGET)
+		local result = Engine.invoke(alice, "Inscribe", pet.uid, string.upper(WordForge.TARGET_ENGLISH))
 		expect(result.ok).toBe(true)
 		expect(result.unique).toBe(true)
 		local found = nil

@@ -37,6 +37,8 @@ return function(t, Shim)
 	it("boots the client and receives the first snapshot", function()
 		player = Engine.addPlayer(9001, "Pixel", function(p)
 			gui = Engine.bootClient(p)
+			-- scenes hide the HUD the tests below click on; they get their own test
+			Shim.require("src/client/Controllers/CutsceneController.luau").enabled = false
 		end)
 		State = Shim.require("src/client/State.luau")
 		Windows = Shim.require("src/client/UI/Windows.luau")
@@ -241,6 +243,46 @@ return function(t, Shim)
 		expect(gui.EventBanner.Root.EventBanner.Visible).toBe(true)
 		-- any open window has to cover the banner
 		expect(gui.EventBanner.DisplayOrder < gui.Menus.DisplayOrder).toBeTruthy()
+	end)
+
+	it("plays every camera scene and always brings the HUD back", function()
+		local Scenes = Shim.require("src/shared/Config/Scenes.luau")
+		local Cutscene = Shim.require("src/client/Controllers/CutsceneController.luau")
+		local Net = Shim.require("src/shared/Net.luau")
+		Windows.close()
+		Cutscene.speed = 40
+		local zones = { "hub" }
+		for _, world in Worlds.list do
+			table.insert(zones, world.id)
+		end
+		for _, zone in zones do
+			expect(#Scenes[zone] >= 2).toBeTruthy()
+			gui.HUD.Enabled = true
+			task.spawn(Cutscene.play, zone)
+			expect(gui.HUD.Enabled).toBe(false)
+			expect(gui:FindFirstChild("Cutscene") ~= nil).toBeTruthy()
+			expect(Engine.waitFor(function()
+				return not Cutscene.isActive()
+			end, 3)).toBeTruthy()
+			expect(gui.HUD.Enabled).toBe(true)
+			expect(gui:FindFirstChild("Cutscene")).toBe(nil)
+		end
+		-- SKIP ends a slow scene at once
+		Cutscene.speed = 0.1
+		task.spawn(Cutscene.play, "meadow")
+		task.wait(0.1)
+		Engine.click(Engine.findButton(gui.Cutscene, "SKIP"))
+		expect(Engine.waitFor(function()
+			return not Cutscene.isActive()
+		end, 1)).toBeTruthy()
+		expect(gui.HUD.Enabled).toBe(true)
+		-- the server remembers it, and ignores made-up zones
+		Net.event("SceneSeen"):FireServer("canyon")
+		Net.event("SceneSeen"):FireServer("nowhere")
+		expect(Engine.waitFor(function()
+			return profile().scenes.canyon == true
+		end, 1)).toBeTruthy()
+		expect(profile().scenes.nowhere).toBe(nil)
 	end)
 
 	it("leaves without client or server errors", function()

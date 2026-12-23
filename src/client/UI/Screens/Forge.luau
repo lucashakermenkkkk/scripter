@@ -30,7 +30,7 @@ local function build(body: Frame): () -> ()
 
 	-- ── Header ──────────────────────────────────────────────────────────
 	Kit.label({
-		Text = `Spell the longest word of the Portuguese language ({WordForge.TARGET_LENGTH} letters). Closer = rarer. Exact = the only APEIRON in the game.`,
+		Text = `Spell the longest word of the Portuguese language ({WordForge.TARGET_LENGTH} letters), or its English twin. Closer = rarer. Exact = the only APEIRON in the game.`,
 		Size = UDim2.new(1, 0, 0, 34),
 		Wrapped = true,
 		Color = C.TextDim,
@@ -227,13 +227,15 @@ local function build(body: Frame): () -> ()
 		local rarity = Rarities.level(level)
 		meter.set(closeness, string.format("%.1f%%", closeness * 100))
 		meter.fill.BackgroundColor3 = rarity.color
-		levelLabel.Text = Icons.levelText(level) .. (if resonance then "  ✦" else "")
+		levelLabel.Text = Icons.levelText(level) .. (if resonance then "  *" else "")
 		levelLabel.TextColor3 = rarity.color
 
 		local pet = selectedPet()
 		if exact and not State.server.uniqueOwner then
 			upgradeLabel.Text =
 				Icons.color("THE WORD! The APEIRON awaits the first to inscribe it...", C.Yellow)
+		elseif Formulas.missesAccent(word) then
+			upgradeLabel.Text = Icons.color("One accent away! It needs the rare Ó tile", C.Yellow)
 		elseif pet then
 			if level > pet.level then
 				upgradeLabel.Text =
@@ -417,7 +419,7 @@ local function build(body: Frame): () -> ()
 			Reveal.play(
 				{ { petId = pet.petId, tier = pet.tier, level = level } },
 				nil,
-				`INSCRIBED: {string.upper(Rarities.level(level).name)}{if forge.resonance then " ✦" else ""}`
+				`INSCRIBED: {string.upper(Rarities.level(level).name)}{if forge.resonance then " *" else ""}`
 			)
 		end
 	end
@@ -426,8 +428,8 @@ local function build(body: Frame): () -> ()
 	local function refreshOwner()
 		local owner = State.server.uniqueOwner
 		ownerLabel.Text = if owner
-			then `✦ The APEIRON belongs to {owner}. The exact word now forges level 45. ✦`
-			else "✦ The APEIRON is still unclaimed... ✦"
+			then `* The APEIRON belongs to {owner}. The exact word now forges level 45. *`
+			else "* The APEIRON is still unclaimed... *"
 	end
 
 	input:GetPropertyChangedSignal("Text"):Connect(preview)

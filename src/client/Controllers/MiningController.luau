@@ -20,6 +20,7 @@ local Icons = require(script.Parent.Parent.UI.Icons)
 local Windows = require(script.Parent.Parent.UI.Windows)
 local State = require(script.Parent.Parent.State)
 local AnimationController = require(script.Parent.AnimationController)
+local CutsceneController = require(script.Parent.CutsceneController)
 
 local C = Kit.Colors
 local player = Players.LocalPlayer
@@ -233,7 +234,7 @@ local function setHovered(node: Model?)
 end
 
 local function blocked(): boolean
-	return Windows.current() ~= nil
+	return Windows.current() ~= nil or CutsceneController.isActive()
 end
 
 function MiningController.init()

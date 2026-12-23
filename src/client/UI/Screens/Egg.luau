@@ -175,7 +175,7 @@ local function build(body: Frame, eggId: string): () -> ()
 		if resonance then
 			luck *= Secrets.RESONANCE_LUCK
 		end
-		luckLabel.Text = `Luck {Icons.mult(luck)}{if resonance then "  ✦ :46" else ""}`
+		luckLabel.Text = `Luck {Icons.mult(luck)}{if resonance then "  * :46" else ""}`
 		Kit.clear(odds, true)
 		local list = Formulas.hatchOdds(egg.id, luck)
 		table.sort(list, function(a, b)

@@ -410,7 +410,7 @@ local function refreshBag()
 	)
 	bagBar.fill.BackgroundColor3 = if full then C.Red elseif ratio > 0.75 then C.Orange else C.Green
 	if profile.oreCount == 46 then
-		bagBar.label.Text ..= "  ✦"
+		bagBar.label.Text ..= "  *"
 	end
 end
 

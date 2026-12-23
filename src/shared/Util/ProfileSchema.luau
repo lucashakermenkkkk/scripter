@@ -59,6 +59,7 @@ function ProfileSchema.default(now: number): Profile
 		respecs = 0,
 		runes = {},
 		secrets = {},
+		scenes = {},
 		bestForged = 0,
 		inscriptions = 0,
 	}
