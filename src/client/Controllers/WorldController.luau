@@ -35,16 +35,19 @@ local SKY_HAZE = 0.06 -- light haze kept over an uploaded skybox
 
 local atmosphere: Atmosphere
 local bloom: BloomEffect
+local grade: ColorCorrectionEffect
 local sky: Sky? = nil
 local titleGui: ScreenGui
 
 type Spinner = { part: BasePart, base: CFrame, speed: number }
 type Bobber = { target: BasePart | Model, base: CFrame, phase: number, isModel: boolean }
 type Ring = { model: Model, center: Vector3, base: CFrame }
+type Wheel = { model: Model, base: CFrame, speed: number }
 
 local spinners: { [Instance]: Spinner } = {}
 local bobbers: { [Instance]: Bobber } = {}
 local rings: { [Instance]: Ring } = {}
+local wheels: { [Instance]: Wheel } = {}
 
 local function themeFor(zone: string): Worlds.WorldTheme
 	local world = Worlds.byId[zone]
@@ -109,6 +112,12 @@ local function applyLighting(zone: string, instant: boolean?)
 		Color = theme.fog,
 		Decay = theme.sky,
 		Density = hazeFor(theme),
+		-- clear air under the engine sky, thicker glow over painted skyboxes
+		Haze = if theme.skybox == "" then 0.6 else 1.2,
+	}):Play()
+	TweenService:Create(grade, info, {
+		TintColor = theme.tint,
+		Saturation = theme.saturation,
 	}):Play()
 end
 
@@ -199,6 +208,20 @@ local function addRing(instance: Instance)
 	end
 end
 
+-- Wheel: the tagged part is the hub (PrimaryPart) of a model that turns
+-- around the hub's own Z axis (windmill blades).
+local function addWheel(instance: Instance)
+	local model = instance.Parent
+	if instance:IsA("BasePart") and model and model:IsA("Model") then
+		local speed = instance:GetAttribute("WheelSpeed")
+		wheels[instance] = {
+			model = model,
+			base = instance.CFrame,
+			speed = if typeof(speed) == "number" then speed else 0.6,
+		}
+	end
+end
+
 local function track(tagName: string, add: (Instance) -> (), store: { [Instance]: any })
 	for _, instance in CollectionService:GetTagged(tagName) do
 		add(instance)
@@ -229,6 +252,11 @@ local function animate()
 			else
 				(bobber.target :: BasePart).CFrame = offset * bobber.base
 			end
+		end
+	end
+	for _, wheel in wheels do
+		if (wheel.base.Position - eye).Magnitude < ANIMATE_DISTANCE then
+			wheel.model:PivotTo(wheel.base * CFrame.Angles(0, 0, t * wheel.speed))
 		end
 	end
 	for _, ring in rings do
@@ -274,7 +302,7 @@ function WorldController.init()
 	atmosphere.Glare = 0
 	atmosphere.Haze = 1.2
 	atmosphere.Parent = Lighting
-	-- classic look: no colour grade, a bloom that makes neon bits and the
+	-- a bloom that makes neon bits and the
 	-- GlowController flashes pop
 	bloom = Instance.new("BloomEffect")
 	bloom.Name = "ClassicBloom"
@@ -282,6 +310,11 @@ function WorldController.init()
 	bloom.Size = 16
 	bloom.Threshold = 1.8
 	bloom.Parent = Lighting
+	-- per-zone colour mood (tint + saturation from the zone theme)
+	grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "ZoneGrade"
+	grade.Contrast = 0.06
+	grade.Parent = Lighting
 
 	titleGui = Kit.new("ScreenGui", {
 		Name = "ZoneTitle",
@@ -299,12 +332,14 @@ function WorldController.start()
 	track("Spin", addSpinner, spinners)
 	track("Bob", addBobber, bobbers)
 	track("SpinRing", addRing, rings)
+	track("Wheel", addWheel, wheels)
 	RunService.RenderStepped:Connect(animate)
 	ProximityPromptService.PromptTriggered:Connect(onPrompt)
 	State.watch({ "settings" }, function()
 		local profile = State.profile
 		local low = profile ~= nil and profile.settings.lowGraphics
 		bloom.Enabled = not low
+		grade.Enabled = not low
 		atmosphere.Density = if low then 0 else hazeFor(themeFor(WorldController.zone))
 		Lighting.GlobalShadows = not low
 	end)

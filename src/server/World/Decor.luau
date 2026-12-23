@@ -443,6 +443,78 @@ local function bench(parent: Instance, cf: CFrame, _rng: Random, _theme: Theme)
 	end
 end
 
+-- ── small companions (clustered around the bigger props) ────────────────
+
+local function tuft(parent: Instance, cf: CFrame, rng: Random, theme: Theme)
+	local m = Voxel.model("Tuft", parent)
+	-- three blades in separate 0.7-stud slots
+	for i = -1, 1 do
+		local h = rng:NextNumber(0.8, 1.8)
+		blk(
+			m,
+			cf,
+			Vector3.new(0.4, h, 0.4),
+			Vector3.new(i * 0.7, h / 2, rng:NextNumber(-0.1, 0.1)),
+			Voxel.shade(theme.ground, if i == 0 then 1.15 else 0.85),
+			Enum.Material.SmoothPlastic,
+			false
+		)
+	end
+end
+
+local function pebbles(parent: Instance, cf: CFrame, rng: Random, theme: Theme)
+	local m = Voxel.model("Pebbles", parent)
+	local slots = { { -1.2, 0 }, { 0.3, 0.9 }, { 1.1, -0.8 } }
+	for i = 1, rng:NextInteger(2, 3) do
+		local s = rng:NextNumber(0.6, 1.1)
+		blk(
+			m,
+			cf,
+			Vector3.new(s, s * 0.6, s),
+			Vector3.new(slots[i][1], s * 0.3, slots[i][2]),
+			Voxel.shade(theme.underside, rng:NextNumber(1, 1.25)),
+			Enum.Material.SmoothPlastic,
+			false
+		)
+	end
+end
+
+local function tinyCrystal(parent: Instance, cf: CFrame, rng: Random, theme: Theme)
+	local m = Voxel.model("TinyCrystal", parent)
+	for i = 1, 2 do
+		local h = rng:NextNumber(1.2, 2.6)
+		local part = Voxel.block({
+			name = "Crystal",
+			size = Vector3.new(0.7, h, 0.7),
+			cframe = cf * CFrame.new((i - 1.5) * 1.2, h * 0.4, 0) * CFrame.Angles(0, 0.7, (i - 1.5) * 0.5),
+			color = theme.accent,
+			material = Enum.Material.Neon,
+			canCollide = false,
+			castShadow = false,
+			parent = m,
+		})
+		part.CanQuery = false
+	end
+end
+
+local COMPANIONS: { [string]: { Prop } } = {
+	hub = { flower, bush, tuft, tuft },
+	meadow = { flower, flower, bush, tuft, tuft, mushroom, pebbles },
+	canyon = { pebbles },
+	frost = { pebbles },
+	magma = { pebbles, obsidian },
+	cosmic = { pebbles, tinyCrystal },
+	crystal = { pebbles, tinyCrystal, tinyCrystal },
+	olympus = { laurel, pebbles, flower },
+	apeiron = { pebbles, glitch },
+}
+
+-- A small prop picked to sit next to a bigger one (clusters, not scatter).
+function Decor.companion(biome: string, parent: Instance, cf: CFrame, rng: Random, theme: Theme)
+	local list = COMPANIONS[biome] or COMPANIONS.meadow
+	list[rng:NextInteger(1, #list)](parent, cf, rng, theme)
+end
+
 local BIOMES: { [string]: { { prop: Prop, weight: number } } } = {
 	hub = {
 		{ prop = oak, weight = 4 },
@@ -515,6 +587,9 @@ function Decor.place(biome: string, parent: Instance, cf: CFrame, rng: Random, t
 	end
 	entries[#entries].prop(parent, cf, rng, theme)
 end
+
+-- Lamp post (also used along paths).
+Decor.lamp = lamp
 
 -- Big soft pixel clouds drifting around the sky (non-colliding).
 function Decor.cloud(parent: Instance, position: Vector3, rng: Random)

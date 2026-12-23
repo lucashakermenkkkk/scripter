@@ -75,7 +75,9 @@ function Voxel.studs(part: BasePart)
 		part.BottomSurface = Enum.SurfaceType.Smooth
 		faceTexture(part, "Studs", studs, Enum.NormalId.Top)
 		local inlet = AssetIds.textures.inlet
-		if inlet and inlet ~= "" then
+		-- the underside of anchored scenery is never seen: skipping it halves
+		-- the map's Texture instances (faster joins, lighter on mobile)
+		if inlet and inlet ~= "" and not part.Anchored then
 			faceTexture(part, "Inlet", inlet, Enum.NormalId.Bottom)
 		end
 	else

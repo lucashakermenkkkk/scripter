@@ -17,13 +17,12 @@ local WHITE = rgb(242, 243, 243)
 local BLACK = rgb(27, 42, 53)
 local BRIGHT_VIOLET = rgb(107, 50, 124)
 
--- Sunset lighting shared by the daytime zones; cosmic and apeiron are night.
-local SUNSET_CLOCK = 17.6
-local SUNSET_HAZE = rgb(255, 120, 60) -- Atmosphere.Color without an uploaded sky
-local SUNSET_DECAY = rgb(120, 20, 10)
-local DAY_AMBIENT = rgb(128, 128, 128)
-local NIGHT_HAZE = rgb(40, 20, 80)
-local NIGHT_DECAY = rgb(10, 5, 25)
+-- Each zone has its own time of day and colour mood (docs/DIRECAO_DE_ARTE.md).
+-- Atmosphere.Color tints the horizon, Atmosphere.Decay the far sky; day zones
+-- use the engine sky (magma at dusk), the night zones the uploaded night
+-- faces.
+local DAY_AMBIENT = rgb(138, 138, 150)
+local WARM_AMBIENT = rgb(150, 132, 120)
 local NIGHT_AMBIENT = rgb(110, 105, 135)
 
 export type WorldTheme = {
@@ -34,11 +33,15 @@ export type WorldTheme = {
 	fog: Color3,
 	ambient: Color3,
 	sky: Color3, -- Atmosphere.Decay
-	skybox: string, -- "sunset" | "night": faces in AssetIds.skies["<skybox>_<Face>"]
+	skybox: string, -- "" engine sky | "sunset" | "night": faces in AssetIds.skies["<skybox>_<Face>"]
 	clockTime: number,
 	fogEnd: number,
 	atmosphereDensity: number,
 	music: string,
+	tint: Color3, -- ColorCorrection.TintColor
+	saturation: number, -- ColorCorrection.Saturation
+	fall: Color3, -- what pours off the island edge
+	fallKind: string, -- "water" | "sand" | "ice" | "lava" | "stardust" | "crystal" | "cloud" | "void"
 }
 
 export type World = {
@@ -66,14 +69,18 @@ local list: { World } = {
 			groundSide = EARTH_GREEN,
 			underside = DARK_STONE_GREY,
 			accent = BRIGHT_YELLOW,
-			fog = SUNSET_HAZE,
+			fog = rgb(190, 228, 255),
 			ambient = DAY_AMBIENT,
-			sky = SUNSET_DECAY,
-			skybox = "sunset",
-			clockTime = SUNSET_CLOCK,
+			sky = rgb(110, 165, 235),
+			skybox = "",
+			clockTime = 13,
 			fogEnd = 2000,
 			atmosphereDensity = 0.3,
 			music = "music_meadow",
+			tint = rgb(255, 252, 244),
+			saturation = 0.14,
+			fall = rgb(90, 190, 255),
+			fallKind = "water",
 		},
 	},
 	{
@@ -89,14 +96,18 @@ local list: { World } = {
 			groundSide = BRIGHT_YELLOW,
 			underside = DARK_STONE_GREY,
 			accent = BRIGHT_RED,
-			fog = SUNSET_HAZE,
-			ambient = DAY_AMBIENT,
-			sky = SUNSET_DECAY,
-			skybox = "sunset",
-			clockTime = SUNSET_CLOCK,
+			fog = rgb(255, 214, 160),
+			ambient = WARM_AMBIENT,
+			sky = rgb(214, 140, 80),
+			skybox = "",
+			clockTime = 16.4,
 			fogEnd = 2000,
-			atmosphereDensity = 0.3,
+			atmosphereDensity = 0.36,
 			music = "music_canyon",
+			tint = rgb(255, 238, 214),
+			saturation = 0.12,
+			fall = rgb(236, 200, 120),
+			fallKind = "sand",
 		},
 	},
 	{
@@ -112,14 +123,18 @@ local list: { World } = {
 			groundSide = BRIGHT_BLUE,
 			underside = MEDIUM_STONE_GREY,
 			accent = BRIGHT_BLUE,
-			fog = SUNSET_HAZE,
+			fog = rgb(214, 236, 255),
 			ambient = DAY_AMBIENT,
-			sky = SUNSET_DECAY,
-			skybox = "sunset",
-			clockTime = SUNSET_CLOCK,
+			sky = rgb(150, 190, 240),
+			skybox = "",
+			clockTime = 9.5,
 			fogEnd = 2000,
-			atmosphereDensity = 0.3,
+			atmosphereDensity = 0.42,
 			music = "music_frost",
+			tint = rgb(236, 246, 255),
+			saturation = 0.06,
+			fall = rgb(170, 225, 255),
+			fallKind = "ice",
 		},
 	},
 	{
@@ -135,14 +150,18 @@ local list: { World } = {
 			groundSide = BRIGHT_RED,
 			underside = BLACK,
 			accent = BRIGHT_RED,
-			fog = SUNSET_HAZE,
-			ambient = DAY_AMBIENT,
-			sky = SUNSET_DECAY,
-			skybox = "sunset",
-			clockTime = SUNSET_CLOCK,
+			fog = rgb(255, 150, 90),
+			ambient = WARM_AMBIENT,
+			sky = rgb(120, 44, 52),
+			skybox = "",
+			clockTime = 17.7,
 			fogEnd = 2000,
 			atmosphereDensity = 0.3,
 			music = "music_magma",
+			tint = rgb(255, 232, 220),
+			saturation = 0.16,
+			fall = rgb(255, 110, 30),
+			fallKind = "lava",
 		},
 	},
 	{
@@ -158,14 +177,18 @@ local list: { World } = {
 			groundSide = BRIGHT_VIOLET,
 			underside = BLACK,
 			accent = BRIGHT_BLUE,
-			fog = NIGHT_HAZE,
+			fog = rgb(70, 40, 140),
 			ambient = NIGHT_AMBIENT,
-			sky = NIGHT_DECAY,
+			sky = rgb(20, 10, 50),
 			skybox = "night",
 			clockTime = 0,
 			fogEnd = 2000,
 			atmosphereDensity = 0.3,
 			music = "music_cosmic",
+			tint = rgb(238, 232, 255),
+			saturation = 0.18,
+			fall = rgb(190, 130, 255),
+			fallKind = "stardust",
 		},
 	},
 	{
@@ -181,14 +204,18 @@ local list: { World } = {
 			groundSide = DARK_STONE_GREY,
 			underside = BLACK,
 			accent = WHITE,
-			fog = SUNSET_HAZE,
-			ambient = DAY_AMBIENT,
-			sky = SUNSET_DECAY,
-			skybox = "sunset",
-			clockTime = SUNSET_CLOCK,
+			fog = rgb(190, 160, 255),
+			ambient = NIGHT_AMBIENT,
+			sky = rgb(80, 50, 170),
+			skybox = "",
+			clockTime = 18.9,
 			fogEnd = 2000,
-			atmosphereDensity = 0.3,
+			atmosphereDensity = 0.36,
 			music = "music_crystal",
+			tint = rgb(244, 236, 255),
+			saturation = 0.16,
+			fall = rgb(120, 240, 255),
+			fallKind = "crystal",
 		},
 	},
 	{
@@ -204,14 +231,18 @@ local list: { World } = {
 			groundSide = BRICK_YELLOW,
 			underside = MEDIUM_STONE_GREY,
 			accent = BRIGHT_YELLOW,
-			fog = SUNSET_HAZE,
-			ambient = DAY_AMBIENT,
-			sky = SUNSET_DECAY,
-			skybox = "sunset",
-			clockTime = SUNSET_CLOCK,
+			fog = rgb(255, 232, 196),
+			ambient = WARM_AMBIENT,
+			sky = rgb(236, 176, 126),
+			skybox = "",
+			clockTime = 7.1,
 			fogEnd = 2000,
-			atmosphereDensity = 0.3,
+			atmosphereDensity = 0.32,
 			music = "music_olympus",
+			tint = rgb(255, 246, 226),
+			saturation = 0.1,
+			fall = rgb(250, 250, 255),
+			fallKind = "cloud",
 		},
 	},
 	{
@@ -227,14 +258,18 @@ local list: { World } = {
 			groundSide = BLACK,
 			underside = BLACK,
 			accent = WHITE,
-			fog = NIGHT_HAZE,
+			fog = rgb(24, 22, 34),
 			ambient = NIGHT_AMBIENT,
-			sky = NIGHT_DECAY,
+			sky = rgb(6, 6, 12),
 			skybox = "night",
 			clockTime = 0,
 			fogEnd = 2000,
 			atmosphereDensity = 0.3,
 			music = "music_apeiron",
+			tint = rgb(240, 240, 255),
+			saturation = -0.1,
+			fall = rgb(255, 255, 255),
+			fallKind = "void",
 		},
 	},
 }
@@ -245,18 +280,22 @@ for _, world in list do
 end
 
 local HUB_THEME: WorldTheme = {
-	ground = MEDIUM_STONE_GREY,
-	groundSide = DARK_STONE_GREY,
+	ground = rgb(88, 170, 82),
+	groundSide = rgb(118, 84, 56),
 	underside = DARK_STONE_GREY,
 	accent = BRIGHT_YELLOW,
-	fog = SUNSET_HAZE,
+	fog = rgb(200, 226, 255),
 	ambient = DAY_AMBIENT,
-	sky = SUNSET_DECAY,
-	skybox = "sunset",
-	clockTime = SUNSET_CLOCK,
+	sky = rgb(110, 155, 225),
+	skybox = "",
+	clockTime = 14,
 	fogEnd = 2000,
-	atmosphereDensity = 0.3,
+	atmosphereDensity = 0.28,
 	music = "music_hub",
+	tint = rgb(255, 252, 246),
+	saturation = 0.12,
+	fall = rgb(90, 190, 255),
+	fallKind = "water",
 }
 
 return table.freeze({

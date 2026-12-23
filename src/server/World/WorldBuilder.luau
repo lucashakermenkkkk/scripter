@@ -16,6 +16,7 @@ local Worlds = require(Shared.Config.Worlds)
 local Voxel = require(Shared.Models.Voxel)
 local Decor = require(script.Parent.Decor)
 local Island = require(script.Parent.Island)
+local Landmarks = require(script.Parent.Landmarks)
 local Structures = require(script.Parent.Structures)
 
 local WorldBuilder = {}
@@ -83,7 +84,7 @@ local function scatter(
 		local angle = rng:NextNumber(0, math.pi * 2)
 		local r = math.sqrt(rng:NextNumber(0.04, 1)) * (radius - 10)
 		local localPos = Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
-		if free(reserved, localPos, 5) then
+		if free(reserved, localPos, 6) then
 			table.insert(reserved, { position = localPos, radius = 4 })
 			Decor.place(
 				biome,
@@ -93,6 +94,16 @@ local function scatter(
 				theme
 			)
 			placed += 1
+			-- a cluster, not a lone prop: 2-3 small companions around it
+			for _ = 1, rng:NextInteger(2, 3) do
+				local a = rng:NextNumber(0, math.pi * 2)
+				local d = rng:NextNumber(7.5, 9.5)
+				local p = localPos + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+				if p.Magnitude < radius - 8 and free(reserved, p, 3.2) then
+					table.insert(reserved, { position = p, radius = 3.2 })
+					Decor.companion(biome, parent, frame * CFrame.new(p) * CFrame.Angles(0, a, 0), rng, theme)
+				end
+			end
 		end
 	end
 end
@@ -114,6 +125,11 @@ local function runeSpots(radius: number, count: number, reserved: Reserved, rng:
 		end
 	end
 	return spots
+end
+
+-- Cobblestone tone for a zone: its ground colour pulled towards warm stone.
+local function pathColor(theme: Worlds.WorldTheme): Color3
+	return theme.ground:Lerp(Color3.fromRGB(205, 200, 190), 0.65)
 end
 
 local function buildIsland(
@@ -238,10 +254,30 @@ local function buildIsland(
 		local tablet = Structures.rune(zoneFolder, cf, index, world.id)
 		table.insert(anchors.runes, { index = index, zone = world.id, position = tablet.CFrame.Position })
 	end
+	-- diorama dressing, added after the runes so their positions never move
+	local dress = Random.new(world.index * 7919 + 46)
+	local seed = world.index * 46
+	Landmarks.fieldPosts(zoneFolder, frame, FIELD_OFFSET, (fieldSize + 6) / 2, reserved, theme)
+	Landmarks.landmark(world.id, zoneFolder, frame, reserved, theme, dress)
+	local fallAngle = Landmarks.waterfall(zoneFolder, frame, radius, seed, reserved, theme)
+	Landmarks.paths(zoneFolder, frame, {
+		{ Vector3.new(0, 0, -86), Vector3.new(0, 0, -30) },
+		{ Vector3.new(0, 0, -74), Vector3.new(-26, 0, -72) },
+		{ Vector3.new(-26, 0, -72), Vector3.new(-64, 0, -66) },
+		{ Vector3.new(0, 0, -74), Vector3.new(28, 0, -70) },
+		{ Vector3.new(28, 0, -70), Vector3.new(64, 0, -66) },
+	}, reserved, pathColor(theme), dress)
+	for i, z in { -84, -64, -50 } do
+		for _, x in { -6, 6 } do
+			Landmarks.lamp(zoneFolder, frame, Vector3.new(x, 0, z), reserved, theme, i == 1)
+		end
+	end
+	Landmarks.islets(world.id, zoneFolder, frame, radius, theme, dress, fallAngle)
+
 	local decor = Instance.new("Folder")
 	decor.Name = "Decor"
 	decor.Parent = zoneFolder
-	scatter(world.id, decor, frame, radius, 70, reserved, rng, theme)
+	scatter(world.id, decor, frame, radius, 50, reserved, rng, theme)
 
 	anchors.zones[world.id] = {
 		id = world.id,
@@ -386,19 +422,38 @@ local function classicHub(hub: Instance, frame: CFrame, reserved: Reserved)
 			local tower = Voxel.model("Tower", model)
 			local base = frame * CFrame.new(pos)
 			brick(tower, "Base", base * CFrame.new(0, 0.6, 0), Vector3.new(8, 1.2, 8), PALETTE.darkStoneGrey)
+			-- each tower wears the colour of the world it stands next to
+			local accent = Worlds.list[index].theme.accent
 			brick(
 				tower,
 				"Column",
 				base * CFrame.new(0, 1.2 + 15, 0),
 				Vector3.new(6, 30, 6),
-				PALETTE.brightGreen
+				Voxel.shade(accent, 0.9)
 			)
 			brick(
 				tower,
 				"Cap",
 				base * CFrame.new(0, 31.2 + 0.6, 0),
 				Vector3.new(8, 1.2, 8),
-				PALETTE.brightGreen
+				PALETTE.darkStoneGrey
+			)
+			local lantern = Voxel.block({
+				name = "Lantern",
+				size = Vector3.new(3, 3, 3),
+				cframe = base * CFrame.new(0, 32.4 + 1.5, 0),
+				color = accent,
+				material = Enum.Material.Neon,
+				castShadow = false,
+				parent = tower,
+			})
+			lantern.CanCollide = false
+			brick(
+				tower,
+				"Roof",
+				base * CFrame.new(0, 35.4 + 0.4, 0),
+				Vector3.new(4, 0.8, 4),
+				PALETTE.darkStoneGrey
 			)
 		end
 	end
@@ -631,10 +686,18 @@ local function buildHub(folder: Folder, anchors: Anchors, runeRng: Random, nextR
 	-- so their positions stay exactly as before
 	classicHub(hub, frame, reserved)
 
+	-- cobble spokes from the plaza to every portal
+	local spokes = {}
+	for _, world in Worlds.list do
+		local dir = Vector3.new(world.center.X, 0, world.center.Z).Unit
+		table.insert(spokes, { dir * 30, dir * 76 })
+	end
+	Landmarks.paths(hub, frame, spokes, reserved, Color3.fromRGB(186, 182, 176), Random.new(4647))
+
 	local decor = Instance.new("Folder")
 	decor.Name = "Decor"
 	decor.Parent = hub
-	scatter("hub", decor, frame, radius, 46, reserved, Random.new(46), theme)
+	scatter("hub", decor, frame, radius, 36, reserved, Random.new(46), theme)
 
 	anchors.zones[Worlds.HUB_ID] = {
 		id = Worlds.HUB_ID,
@@ -706,6 +769,9 @@ function WorldBuilder.build(parent: Instance): Anchors
 			clouds += 1
 		end
 	end
+
+	-- sea of clouds far below every island
+	Landmarks.cloudSea(folder, -150, 1000)
 
 	folder.Parent = parent
 	return anchors
