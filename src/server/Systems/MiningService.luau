@@ -60,8 +60,10 @@ local folders: { [string]: Folder } = {}
 local lastSell: { [Player]: number } = {}
 local lastFullWarning: { [Player]: number } = {}
 local autoNext: { [Player]: number } = {}
+local lastSecret = -math.huge -- os.clock() of the last "a secret stirs" shout
 
 local METEOR_CONTRIBUTION = 0.05
+local SECRET_SHOUT_COOLDOWN = 20
 local METEOR_INCOME_MINUTES = 3
 
 local function folderFor(zone: string): Folder
@@ -123,6 +125,19 @@ spawnOre = function(zone: string, slot: number)
 		damage = {},
 		alive = true,
 	})
+	if
+		ore.rarity == "Secret"
+		and #Players:GetPlayers() > 0
+		and os.clock() - lastSecret > SECRET_SHOUT_COOLDOWN
+	then
+		lastSecret = os.clock()
+		local world = Worlds.byId[zone]
+		Remote.fireAll(
+			"Announce",
+			`A secret stirs... {ore.name} appeared in {if world then world.name else zone}!`,
+			Rarities.get(ore.rarity).color
+		)
+	end
 end
 
 local function spawnMeteors()

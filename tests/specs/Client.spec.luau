@@ -245,6 +245,36 @@ return function(t, Shim)
 		expect(gui.EventBanner.DisplayOrder < gui.Menus.DisplayOrder).toBeTruthy()
 	end)
 
+	it("shows the next thing to save for once the tutorial is over", function()
+		local Tools = Shim.require("src/shared/Config/Tools.luau")
+		local p = profile()
+		local DataService = Shim.require("src/server/Systems/DataService.luau")
+		p.tutorial, p.coins = 8, 1
+		for _, key in { "tutorial", "coins" } do
+			DataService.markDirty(player, key)
+		end
+		local function text()
+			local all = {}
+			for _, d in gui.Tutorial.Root.Banner:GetDescendants() do
+				if d:IsA("TextLabel") then
+					table.insert(all, d.Text)
+				end
+			end
+			return table.concat(all, " ")
+		end
+		local pick, bag = Tools.pickaxes[p.pickaxe + 1], Tools.backpacks[p.backpack + 1]
+		local cheapest = if bag.price < pick.price then bag else pick
+		expect(Engine.waitFor(function()
+			return string.find(text(), "NEXT", 1, true) ~= nil
+				and string.find(text(), cheapest.name, 1, true) ~= nil
+		end, 2)).toBeTruthy()
+		p.coins = 1e6
+		DataService.markDirty(player, "coins")
+		expect(Engine.waitFor(function()
+			return string.find(text(), "BUY", 1, true) ~= nil
+		end, 2)).toBeTruthy()
+	end)
+
 	it("plays every camera scene and always brings the HUD back", function()
 		local Scenes = Shim.require("src/shared/Config/Scenes.luau")
 		local Cutscene = Shim.require("src/client/Controllers/CutsceneController.luau")

@@ -183,9 +183,30 @@ local function attachBar(node: Model)
 	end
 	node:GetAttributeChangedSignal("HP"):Connect(update)
 	update()
+	-- Secret ores: a pillar of light you can see from the whole island
+	local pillar: Part? = nil
+	if ore and ore.rarity == "Secret" then
+		local light = Instance.new("Part")
+		light.Name = "SecretPillar"
+		light.Anchored = true
+		light.CanCollide = false
+		light.CanQuery = false
+		light.CanTouch = false
+		light.CastShadow = false
+		light.Material = Enum.Material.Neon
+		light.Color = grade.color
+		light.Transparency = 0.55
+		light.Size = Vector3.new(1.4, 90, 1.4)
+		light.CFrame = CFrame.new(primary.CFrame.Position + Vector3.new(0, 45, 0))
+		light.Parent = Workspace
+		pillar = light
+	end
 	node.AncestryChanged:Connect(function()
 		if not node:IsDescendantOf(Workspace) then
 			bars[node] = nil
+			if pillar then
+				pillar:Destroy()
+			end
 		end
 	end)
 end

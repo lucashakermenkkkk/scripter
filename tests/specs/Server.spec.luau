@@ -157,6 +157,8 @@ return function(t, Shim)
 		-- the hatched pet is equipped straight away (free slot)
 		expect(#profile(alice).equipped).toBe(1)
 		expect(profile(alice).equipped[1]).toBe(results[1].uid)
+		-- ...so the tutorial must not ask to equip it
+		expect(profile(alice).tutorial).toBe(7)
 		local ok3 = Engine.invoke(alice, "HatchEgg", "meadow_egg", 3)
 		expect(ok3).toBe(false) -- no Triple Hatch pass
 		local ok4 = Engine.invoke(alice, "HatchEgg", "omega_egg", 1)
@@ -411,6 +413,16 @@ return function(t, Shim)
 			expect(held[1]:FindFirstChild("Handle") ~= nil).toBeTruthy()
 		end
 		profile(alice).pickaxe = owned
+	end)
+
+	it("schedules events and gives every one its own sky", function()
+		expect(EventService.state().nextEventAt).toBeGreaterThan(os.time() - 1)
+		local Rewards = Shim.require("src/shared/Config/Rewards.luau")
+		for _, event in Rewards.events do
+			for _, key in { "clockTime", "fog", "sky", "tint", "ambient", "atmosphereDensity" } do
+				expect(event.mood[key] ~= nil).toBeTruthy()
+			end
+		end
 	end)
 
 	it("saves on leave (serializable, lock released) and restores on rejoin", function()

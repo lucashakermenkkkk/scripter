@@ -12,6 +12,7 @@ local ORDER = {
 	"NotifyController",
 	"HudController",
 	"WorldController",
+	"WeatherController",
 	"AnimationController",
 	"MiningController",
 	"PetController",

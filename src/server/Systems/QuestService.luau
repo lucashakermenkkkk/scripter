@@ -136,6 +136,11 @@ function QuestService.init()
 	Bus.EggHatched:Connect(function(player, _eggId, count)
 		progress(player, "hatch", count)
 		tutorialFact(player, "hatch")
+		-- a hatched pet is equipped on the spot: do not ask for it again
+		local profile = DataService.get(player)
+		if profile and #profile.equipped > 0 then
+			tutorialFact(player, "equip")
+		end
 	end)
 	Bus.CoinsEarned:Connect(function(player, amount)
 		progress(player, "earn", amount)

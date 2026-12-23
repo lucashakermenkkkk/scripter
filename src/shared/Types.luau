@@ -131,6 +131,7 @@ export type ForgeResult = {
 export type ServerState = {
 	event: string?,
 	eventEndsAt: number,
+	nextEventAt: number?, -- unix time of the next scheduled event
 	serverLuckEndsAt: number,
 	serverLuckBuyer: string?,
 	uniqueOwner: string?, -- display name of the unique pet's owner, if claimed

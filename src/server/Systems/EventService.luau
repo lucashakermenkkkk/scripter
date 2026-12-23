@@ -138,10 +138,15 @@ function EventService.start()
 	end)
 
 	task.spawn(function()
+		state.nextEventAt = os.time() + Rewards.FIRST_EVENT_DELAY
+		broadcast()
 		task.wait(Rewards.FIRST_EVENT_DELAY)
 		while true do
+			state.nextEventAt = os.time() + Rewards.EVENT_INTERVAL
 			if #Players:GetPlayers() > 0 then
 				EventService.startEvent(pickEvent())
+			else
+				broadcast()
 			end
 			task.wait(Rewards.EVENT_INTERVAL)
 		end

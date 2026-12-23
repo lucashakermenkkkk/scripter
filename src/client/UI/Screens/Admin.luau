@@ -22,6 +22,7 @@ local QUICK: { { label: string, args: { any } } } = {
 	{ label = "Golden hour", args = { "event", "golden" } },
 	{ label = "Gem rush", args = { "event", "gemrush" } },
 	{ label = "Lucky hour", args = { "event", "lucky" } },
+	{ label = "Skip tutorial", args = { "tutorial" } },
 	{ label = "Reset unique", args = { "resetunique" } },
 }
 

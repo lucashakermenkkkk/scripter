@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local AssetIds = require(Shared.AssetIds)
 local Net = require(Shared.Net)
+local Rewards = require(Shared.Config.Rewards)
 local Signal = require(Shared.Util.Signal)
 local Worlds = require(Shared.Config.Worlds)
 local Kit = require(script.Parent.Parent.UI.Kit)
@@ -49,9 +50,32 @@ local bobbers: { [Instance]: Bobber } = {}
 local rings: { [Instance]: Ring } = {}
 local wheels: { [Instance]: Wheel } = {}
 
+-- A running server event repaints the sky of every zone.
+local function eventMood(): Rewards.Mood?
+	local server = State.server
+	if not server.event or server.eventEndsAt <= Workspace:GetServerTimeNow() then
+		return nil
+	end
+	for _, event in Rewards.events do
+		if event.id == server.event then
+			return event.mood
+		end
+	end
+	return nil
+end
+
 local function themeFor(zone: string): Worlds.WorldTheme
 	local world = Worlds.byId[zone]
-	return if world then world.theme else Worlds.HUB_THEME
+	local theme = if world then world.theme else Worlds.HUB_THEME
+	local mood = eventMood()
+	if not mood then
+		return theme
+	end
+	local mixed = table.clone(theme) :: any
+	for key, value in mood :: any do
+		mixed[key] = value
+	end
+	return mixed
 end
 
 local function zoneName(zone: string): string
@@ -334,6 +358,13 @@ function WorldController.start()
 	track("SpinRing", addRing, rings)
 	track("Wheel", addWheel, wheels)
 	RunService.RenderStepped:Connect(animate)
+	local lastEvent = State.server.event
+	State.ServerChanged:Connect(function()
+		if State.server.event ~= lastEvent then
+			lastEvent = State.server.event
+			applyLighting(WorldController.zone)
+		end
+	end)
 	ProximityPromptService.PromptTriggered:Connect(onPrompt)
 	State.watch({ "settings" }, function()
 		local profile = State.profile

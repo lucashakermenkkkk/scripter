@@ -153,7 +153,13 @@ local function refreshBanner()
 		end
 		bannerLabel.Text = `{string.upper(name)}  {Icons.time(server.eventEndsAt - now)}`
 	end
-	banner.Visible = active
+	-- something to look forward to: count down to the next event
+	local upcoming = not active and server.nextEventAt ~= nil and server.nextEventAt > now
+	if upcoming then
+		banner.BackgroundColor3 = C.PanelDark
+		bannerLabel.Text = `NEXT EVENT  {Icons.time(server.nextEventAt :: number - now)}`
+	end
+	banner.Visible = active or upcoming
 	if server.uniqueOwner then
 		uniqueLabel.Text = `APEIRON: {server.uniqueOwner}`
 		uniqueLabel.Visible = true

@@ -70,6 +70,15 @@ local commands: { [string]: Command } = {
 		end
 		return `rebirths = {n}`
 	end,
+	tutorial = function(player, args)
+		local profile = DataService.get(player)
+		local step = Guard.int(args[1], 1, #Rewards.tutorial + 1) or #Rewards.tutorial + 1
+		if profile then
+			profile.tutorial = step
+			dirty(player, { "tutorial" })
+		end
+		return `tutorial step {step}`
+	end,
 	letters = function(player, args)
 		local word = Guard.str(args[1], 200) or WordForge.TARGET
 		EconomyService.addLetters(player, Formulas.chars(Formulas.normalizeWord(word)))

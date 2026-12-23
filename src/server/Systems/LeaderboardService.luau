@@ -11,11 +11,15 @@ local Shared = ReplicatedStorage.Shared
 local Game = require(Shared.Config.Game)
 local Rarities = require(Shared.Config.Rarities)
 local Types = require(Shared.Types)
+local Signal = require(Shared.Util.Signal)
 local NumberFormat = require(Shared.Util.NumberFormat)
 local DataService = require(script.Parent.DataService)
 local WorldService = require(script.Parent.WorldService)
 
 local LeaderboardService = {}
+
+-- (stat, userId, name, board part) of the current #1, fired on every refresh.
+LeaderboardService.Top = Signal.new() :: Signal.Signal<string, number, string, BasePart>
 
 type Board = {
 	stat: string,
@@ -29,6 +33,7 @@ type Board = {
 local LOG_SCALE = 1e9
 local WRITE_INTERVAL = 90
 local READ_INTERVAL = 120
+local OFFLINE_INTERVAL = 15 -- no store to read: only ranks this server
 
 local boards: { Board } = {
 	{
@@ -95,10 +100,10 @@ local function nameFor(userId: number): string
 	return name
 end
 
-local function boardGui(stat: string): SurfaceGui?
+local function boardPart(stat: string): BasePart?
 	for _, part in WorldService.anchors().folder:GetDescendants() do
 		if part:IsA("BasePart") and part:HasTag("Leaderboard") and part:GetAttribute("Stat") == stat then
-			return part:FindFirstChildOfClass("SurfaceGui")
+			return part
 		end
 	end
 	return nil
@@ -124,30 +129,57 @@ local function writeAll()
 	end
 end
 
-local function refresh(board: Board)
+type Entry = { userId: number, value: number }
+
+-- Top ten from the store. Without one (unpublished place) rank whoever is on
+-- this server, so the boards and statues can be seen in Studio too.
+local function topEntries(board: Board): { Entry }?
+	local entries: { Entry } = {}
 	local store = board.store
-	local gui = boardGui(board.stat)
-	if not store or not gui then
-		return
+	if store then
+		local ok, page = pcall(function()
+			return store:GetSortedAsync(false, 10):GetCurrentPage()
+		end)
+		if not ok then
+			return nil
+		end
+		for _, entry in page do
+			table.insert(entries, { userId = tonumber(entry.key) or 0, value = board.decode(entry.value) })
+		end
+		return entries
 	end
-	local ok, pages = pcall(function()
-		return store:GetSortedAsync(false, 10)
+	for _, player in Players:GetPlayers() do
+		local profile = DataService.get(player)
+		local value = if profile then board.read(profile) else 0
+		if value > 0 then
+			table.insert(entries, { userId = player.UserId, value = value })
+		end
+	end
+	table.sort(entries, function(a, b)
+		return a.value > b.value
 	end)
-	if not ok or not pages then
+	return entries
+end
+
+local function refresh(board: Board)
+	local part = boardPart(board.stat)
+	local gui = part and part:FindFirstChildOfClass("SurfaceGui")
+	local entries = if gui then topEntries(board) else nil
+	if not part or not gui or not entries then
 		return
 	end
-	local entries = pages:GetCurrentPage()
 	for i = 1, 10 do
 		local row = gui:FindFirstChild("Row" .. i)
 		if row and row:IsA("TextLabel") then
 			local entry = entries[i]
-			if entry then
-				local userId = tonumber(entry.key) or 0
-				row.Text = `{i}. {nameFor(userId)}  {board.format(board.decode(entry.value))}`
-			else
-				row.Text = `{i}. ---`
-			end
+			row.Text = if entry
+				then `{i}. {nameFor(entry.userId)}  {board.format(entry.value)}`
+				else `{i}. ---`
 		end
+	end
+	local first = entries[1]
+	if first and first.userId > 0 then
+		LeaderboardService.Top:Fire(board.stat, first.userId, nameFor(first.userId), part)
 	end
 end
 
@@ -177,7 +209,7 @@ function LeaderboardService.start()
 				refresh(board)
 				task.wait(2)
 			end
-			task.wait(READ_INTERVAL)
+			task.wait(if boards[1].store then READ_INTERVAL else OFFLINE_INTERVAL)
 		end
 	end)
 end

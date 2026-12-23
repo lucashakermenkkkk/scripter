@@ -16,6 +16,18 @@ export type QuestTemplate = {
 	text: string,
 }
 
+-- Sky and light of the whole map while an event runs (see Worlds.WorldTheme).
+export type Mood = {
+	clockTime: number,
+	ambient: Color3,
+	fog: Color3,
+	sky: Color3,
+	tint: Color3,
+	saturation: number,
+	atmosphereDensity: number,
+	skybox: string,
+}
+
 export type ServerEvent = {
 	id: string,
 	name: string,
@@ -23,10 +35,12 @@ export type ServerEvent = {
 	duration: number,
 	weight: number,
 	color: Color3,
+	mood: Mood,
 }
 
 export type TutorialStep = {
 	text: string,
+	icon: string, -- key in AssetIds.images
 	target: string, -- world tag the 3D arrow points at
 }
 
@@ -70,6 +84,16 @@ local events: { ServerEvent } = {
 		duration = 150,
 		weight = 3,
 		color = rgb(255, 120, 40),
+		mood = {
+			clockTime = 0,
+			ambient = rgb(120, 92, 112),
+			fog = rgb(120, 46, 56),
+			sky = rgb(44, 10, 26),
+			tint = rgb(255, 224, 212),
+			saturation = 0.12,
+			atmosphereDensity = 0.36,
+			skybox = "night",
+		},
 	},
 	{
 		id = "golden",
@@ -78,6 +102,16 @@ local events: { ServerEvent } = {
 		duration = 300,
 		weight = 3,
 		color = rgb(255, 210, 50),
+		mood = {
+			clockTime = 17,
+			ambient = rgb(176, 156, 118),
+			fog = rgb(255, 212, 126),
+			sky = rgb(232, 152, 62),
+			tint = rgb(255, 240, 206),
+			saturation = 0.2,
+			atmosphereDensity = 0.38,
+			skybox = "",
+		},
 	},
 	{
 		id = "gemrush",
@@ -86,6 +120,16 @@ local events: { ServerEvent } = {
 		duration = 240,
 		weight = 2,
 		color = rgb(90, 200, 255),
+		mood = {
+			clockTime = 6.4,
+			ambient = rgb(124, 152, 184),
+			fog = rgb(116, 222, 255),
+			sky = rgb(40, 96, 206),
+			tint = rgb(224, 244, 255),
+			saturation = 0.2,
+			atmosphereDensity = 0.4,
+			skybox = "",
+		},
 	},
 	{
 		id = "lucky",
@@ -94,17 +138,28 @@ local events: { ServerEvent } = {
 		duration = 300,
 		weight = 2,
 		color = rgb(90, 230, 110),
+		mood = {
+			clockTime = 14,
+			ambient = rgb(140, 168, 146),
+			fog = rgb(172, 255, 192),
+			sky = rgb(64, 190, 124),
+			tint = rgb(232, 255, 236),
+			saturation = 0.2,
+			atmosphereDensity = 0.38,
+			skybox = "",
+		},
 	},
 }
 
+-- A couple of words and an icon each: many players are too young to read more.
 local tutorial: { TutorialStep } = {
-	{ text = "Click or tap ores to mine them!", target = "OreField" },
-	{ text = "Your bag is filling up! Walk onto the SELL pad.", target = "SellPad" },
-	{ text = "Buy a better pickaxe at the shop!", target = "PickaxeShop" },
-	{ text = "Buy a bigger backpack!", target = "BackpackShop" },
-	{ text = "Hatch your first egg!", target = "EggStand" },
-	{ text = "Open the Pets menu and equip your pet!", target = "" },
-	{ text = "Collect 2,500 coins and unlock Dusty Dunes!", target = "Portal" },
+	{ text = "Tap the ores!", icon = "icon_pickaxe", target = "OreField" },
+	{ text = "Sell your ores!", icon = "icon_sell", target = "SellPad" },
+	{ text = "Buy a pickaxe!", icon = "icon_pickaxe", target = "PickaxeShop" },
+	{ text = "Buy a backpack!", icon = "icon_bag", target = "BackpackShop" },
+	{ text = "Hatch an egg!", icon = "icon_egg", target = "EggStand" },
+	{ text = "Equip your pet!", icon = "icon_paw", target = "" },
+	{ text = "Open a new world!", icon = "icon_map", target = "Portal" },
 }
 
 return table.freeze({

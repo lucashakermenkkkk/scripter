@@ -33,6 +33,7 @@ local ORDER = {
 	"RewardService",
 	"SecretService",
 	"LeaderboardService",
+	"StatueService",
 	"ToolService",
 	"CharacterService", -- after WorldService: spawns need the map
 	"AdminService",
