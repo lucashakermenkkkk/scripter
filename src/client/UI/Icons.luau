@@ -11,6 +11,7 @@ local Eggs = require(Shared.Config.Eggs)
 local Ores = require(Shared.Config.Ores)
 local Rarities = require(Shared.Config.Rarities)
 local NumberFormat = require(Shared.Util.NumberFormat)
+local Formulas = require(Shared.Util.Formulas)
 local PetModels = require(Shared.Models.PetModels)
 local BackpackModels = require(Shared.Models.BackpackModels)
 local PickaxeModels = require(Shared.Models.PickaxeModels)
@@ -175,9 +176,12 @@ function Icons.color(text: string, color: Color3): string
 end
 
 local TIER_NAMES = { [0] = "", [1] = "Golden ", [2] = "Rainbow " }
-function Icons.petName(petId: string, tier: number): string
+function Icons.petName(petId: string, tier: number, size: number?): string
 	local def = Pets.byId[petId]
-	return (TIER_NAMES[tier] or "") .. (if def then def.name else petId)
+	local sizeName = Formulas.petSize(size).name
+	return (if sizeName ~= "" then sizeName .. " " else "")
+		.. (TIER_NAMES[tier] or "")
+		.. (if def then def.name else petId)
 end
 
 return Icons

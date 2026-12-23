@@ -204,6 +204,37 @@ return function(t, Shim)
 		expect(normals).toBe(before)
 	end)
 
+	it("keeps Huge pets locked, big when fused, and replicates their size", function()
+		task.wait(2)
+		Engine.fire(alice, "AdminCommand", "pet", "owl", 0, 7, 2)
+		local huge
+		for _, pet in profile(alice).pets do
+			if pet.petId == "owl" and pet.size == 2 then
+				huge = pet
+			end
+		end
+		expect(huge ~= nil).toBeTruthy()
+		expect(huge.locked).toBe(true)
+		local count = #profile(alice).pets
+		Engine.fire(alice, "DeletePet", huge.uid)
+		expect(#profile(alice).pets).toBe(count)
+		Engine.fire(alice, "EquipBest")
+		expect(string.find(alice:GetAttribute("EquippedPets"), '["owl",0,7,2]', 1, true) ~= nil).toBeTruthy()
+		for _ = 1, 4 do
+			Engine.fire(alice, "AdminCommand", "pet", "owl", 0, 7, 0)
+			task.wait(0.3)
+		end
+		Engine.fire(alice, "FusePets", huge.uid)
+		local golden
+		for _, pet in profile(alice).pets do
+			if pet.petId == "owl" and pet.tier == 1 then
+				golden = pet
+			end
+		end
+		expect(golden ~= nil).toBeTruthy()
+		expect(golden.size).toBe(2)
+	end)
+
 	it("unlocks the next world and travels through the hub", function()
 		Engine.fire(alice, "UnlockWorld", "frost")
 		expect(profile(alice).worlds.frost).toBe(nil) -- needs canyon first + rebirth

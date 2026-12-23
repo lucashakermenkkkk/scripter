@@ -78,7 +78,9 @@ local function pick(screen: Vector2): Model?
 	end
 	local character = player.Character
 	raycastParams.FilterDescendantsInstances = if character then { character } else {}
-	local ray = camera:ViewportPointToRay(screen.X, screen.Y)
+	-- InputObject positions leave out the top bar inset; the Viewport variant
+	-- of this call includes it and would pick what is 58 px above the cursor.
+	local ray = camera:ScreenPointToRay(screen.X, screen.Y)
 	local result = Workspace:Raycast(ray.Origin, ray.Direction * 300, raycastParams)
 	return if result then nodeFrom(result.Instance) else nil
 end

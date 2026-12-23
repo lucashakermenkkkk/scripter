@@ -44,10 +44,13 @@ local function hatch(eggId: string, count: number): boolean
 	end
 	local entries = {}
 	for _, entry in result do
-		table.insert(
-			entries,
-			{ petId = entry.petId, tier = 0, level = entry.level or 1, chance = entry.chance }
-		)
+		table.insert(entries, {
+			petId = entry.petId,
+			tier = 0,
+			level = entry.level or 1,
+			chance = entry.chance,
+			size = entry.size,
+		})
 	end
 	Reveal.play(entries, eggId)
 	return true
@@ -92,6 +95,22 @@ local function build(body: Frame, eggId: string): () -> ()
 		Size = UDim2.new(1, -20, 0, 18),
 		Position = UDim2.fromOffset(10, 302),
 		Color = C.Green,
+		MaxSize = 11,
+		Parent = left,
+	})
+
+	local sizes = {}
+	for _, size in Pets.SIZES do
+		if size.id > 0 then
+			table.insert(sizes, `{size.name} {Icons.chance(size.chance)} (x{size.multiplier})`)
+		end
+	end
+	Kit.label({
+		Name = "SizeOdds",
+		Text = table.concat(sizes, "   "),
+		Size = UDim2.new(1, -20, 0, 18),
+		Position = UDim2.fromOffset(10, 326),
+		Color = C.Pink,
 		MaxSize = 11,
 		Parent = left,
 	})

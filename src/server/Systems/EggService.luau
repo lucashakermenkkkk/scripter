@@ -27,13 +27,14 @@ local WorldService = require(script.Parent.WorldService)
 
 local EggService = {}
 
-export type HatchEntry = { petId: string, uid: string, chance: number, level: number }
+export type HatchEntry = { petId: string, uid: string, chance: number, level: number, size: number }
 
 local rng = Random.new()
 local function roll(): number
 	return rng:NextNumber()
 end
 
+local HUGE_COLOR = Color3.fromRGB(255, 120, 220)
 local ANNOUNCE_CHANCE = 0.01 -- server-wide shout for pets rarer than 1%
 
 local function zoneForEgg(egg: Eggs.Egg): string
@@ -102,16 +103,28 @@ local function hatch(player: Player, eggId: string, count: number): (boolean, st
 	for _ = 1, count do
 		local petId = Formulas.rollHatch(egg.id, luck, roll)
 		-- force: storage was checked above for the whole batch
-		local pet = petId and PetService.create(player, petId, 0, nil, true)
+		local pet = petId and PetService.create(player, petId, 0, nil, true, Formulas.rollPetSize(roll))
 		if pet then
 			-- a fresh pet follows you right away while a slot is free
 			if #profile.equipped < slots then
 				PetService.equip(player, pet.uid)
 			end
-			table.insert(
-				results,
-				{ petId = pet.petId, uid = pet.uid, chance = odds[pet.petId] or 0, level = pet.level }
-			)
+			table.insert(results, {
+				petId = pet.petId,
+				uid = pet.uid,
+				chance = odds[pet.petId] or 0,
+				level = pet.level,
+				size = pet.size or 0,
+			})
+			if pet.size == Pets.MAX_SIZE then
+				local def = Pets.byId[pet.petId]
+				local percent = Pets.SIZES[Pets.MAX_SIZE + 1].chance * 100
+				Remote.fireAll(
+					"Announce",
+					`{player.DisplayName} hatched a HUGE {if def then def.name else pet.petId}! ({percent}%)`,
+					HUGE_COLOR
+				)
+			end
 			local chance = odds[pet.petId] or 1
 			if chance <= ANNOUNCE_CHANCE then
 				local def = Pets.byId[pet.petId]

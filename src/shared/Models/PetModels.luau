@@ -434,7 +434,8 @@ local ARCHETYPES: { [string]: (Builder) -> () } = {
 }
 
 -- tier: 0 normal, 1 golden, 2 rainbow; level: Greek rarity level.
-function PetModels.build(def: Pets.Pet, tier: number, level: number): Model
+-- `scale` enlarges the whole pet (Big and Huge followers).
+function PetModels.build(def: Pets.Pet, tier: number, level: number, scale: number?): Model
 	local look = def.look
 	local rarity = Rarities.level(level)
 	local model = Voxel.model(def.name)
@@ -453,7 +454,7 @@ function PetModels.build(def: Pets.Pet, tier: number, level: number): Model
 	local builder: Builder = {
 		model = model,
 		root = root,
-		scale = (look.scale or 1) * 0.85,
+		scale = (look.scale or 1) * 0.85 * (scale or 1),
 		partIndex = 0,
 		look = look,
 		tier = tier,

@@ -31,24 +31,10 @@ local function boostOf(pet: PetInstance): number
 	return Formulas.petBoost(pet, profile.rebirths, skills.petBoost)
 end
 
+-- The selected pet plus everything the server would accept as material.
 local function fuseCount(pet: PetInstance): number
 	local profile = State.profile
-	if not profile then
-		return 0
-	end
-	local n = 0
-	for _, other in profile.pets do
-		if
-			other.petId == pet.petId
-			and other.tier == pet.tier
-			and other.level == pet.level
-			and (other.uid == pet.uid or not other.locked)
-			and not other.soulbound
-		then
-			n += 1
-		end
-	end
-	return n
+	return if profile then 1 + #Formulas.fuseMaterials(profile.pets, pet) else 0
 end
 
 local function buildInventory(container: Frame): () -> ()
@@ -170,7 +156,7 @@ local function buildInventory(container: Frame): () -> ()
 		Kit.stroke(preview, rarity.color, 3)
 		Icons.pet(pet.petId, pet.tier, pet.level, UDim2.fromScale(1, 1), preview, true)
 		Kit.label({
-			Text = Icons.petName(pet.petId, pet.tier),
+			Text = Icons.petName(pet.petId, pet.tier, pet.size),
 			Size = UDim2.new(1, -20, 0, 24),
 			Position = UDim2.fromOffset(10, 188),
 			MaxSize = 16,
@@ -185,6 +171,10 @@ local function buildInventory(container: Frame): () -> ()
 			Parent = detail,
 		})
 		local lines = { `Boost: {Icons.color(Icons.mult(1 + boostOf(pet)), C.Green)}` }
+		local size = Formulas.petSize(pet.size)
+		if size.id > 0 then
+			table.insert(lines, Icons.color(`{string.upper(size.name)}: boost x{size.multiplier}`, C.Pink))
+		end
 		if def and def.omni then
 			table.insert(lines, Icons.color(`ALL STATS x{Icons.num(def.omni)}`, C.Yellow))
 		end
@@ -252,9 +242,14 @@ local function buildInventory(container: Frame): () -> ()
 					if pet.locked then
 						return
 					end
-					Windows.confirm(`Delete {Icons.petName(pet.petId, pet.tier)}?`, "DELETE", function()
-						Net.event("DeletePet"):FireServer(pet.uid)
-					end, C.Red)
+					Windows.confirm(
+						`Delete {Icons.petName(pet.petId, pet.tier, pet.size)}?`,
+						"DELETE",
+						function()
+							Net.event("DeletePet"):FireServer(pet.uid)
+						end,
+						C.Red
+					)
 				end,
 			})
 		end
@@ -324,6 +319,19 @@ local function buildInventory(container: Frame): () -> ()
 				MaxSize = 9,
 				Parent = card,
 			})
+			local size = Formulas.petSize(pet.size)
+			if size.id > 0 then
+				Kit.label({
+					Text = string.upper(size.name),
+					Size = UDim2.new(1, -8, 0, 14),
+					Position = UDim2.fromOffset(5, 5),
+					Align = Enum.TextXAlignment.Left,
+					Color = C.Pink,
+					MaxSize = 11,
+					Parent = card,
+				}).ZIndex =
+					3
+			end
 			local badges = {}
 			if State.isEquipped(pet.uid) then
 				table.insert(badges, "✔")

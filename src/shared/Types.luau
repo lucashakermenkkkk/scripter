@@ -12,6 +12,7 @@ export type PetInstance = {
 	petId: string,
 	tier: number, -- 0 normal, 1 golden, 2 rainbow
 	level: number, -- Greek rarity level 1..46 (base from species, raised by the Word Forge)
+	size: number?, -- nil/0 normal, 1 Big, 2 Huge (Config/Pets SIZES)
 	locked: boolean,
 	soulbound: boolean?, -- cannot be deleted, fused or traded (the unique pet)
 }

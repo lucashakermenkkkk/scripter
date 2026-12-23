@@ -14,6 +14,42 @@ return function(t, Shim)
 			expect(Formulas.tierMultiplier(99)).toBe(6)
 		end)
 
+		it("rolls Big and Huge pets at the advertised odds and strength", function()
+			local Pets = Shim.require("src/shared/Config/Pets.luau")
+			local total = 0
+			for _, size in Pets.SIZES do
+				total += size.chance
+			end
+			expect(total).toBeCloseTo(1)
+			expect(Formulas.rollPetSize(function()
+				return 0.5
+			end)).toBe(0)
+			expect(Formulas.rollPetSize(function()
+				return 0.97
+			end)).toBe(1)
+			expect(Formulas.rollPetSize(function()
+				return 0.999
+			end)).toBe(2)
+			local function boost(size)
+				return Formulas.petBoost({ uid = "a", petId = "fox", tier = 0, level = 5, size = size }, 0, 0)
+			end
+			expect(boost(1)).toBeCloseTo(boost(nil) * 2)
+			expect(boost(2)).toBeCloseTo(boost(0) * 5)
+		end)
+
+		it("never spends a bigger pet when fusing", function()
+			local function pet(uid, size, locked)
+				return { uid = uid, petId = "fox", tier = 0, level = 5, size = size, locked = locked == true }
+			end
+			local small, big, huge = pet("a"), pet("b", 1), pet("c", 2)
+			local all = { huge, big, small, pet("d"), pet("e", nil, true) }
+			expect(#Formulas.fuseMaterials(all, small)).toBe(1) -- only "d"
+			local forBig = Formulas.fuseMaterials(all, big)
+			expect(#forBig).toBe(2)
+			expect(forBig[1].uid).toBe("a")
+			expect(#Formulas.fuseMaterials(all, huge)).toBe(3)
+		end)
+
 		it("sums only equipped pets", function()
 			local pets = {
 				{ uid = "a", petId = "fox", tier = 0, level = 5 },

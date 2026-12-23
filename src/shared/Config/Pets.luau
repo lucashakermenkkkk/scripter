@@ -1429,6 +1429,14 @@ for _, pet in list do
 end
 
 -- Tier multipliers: 5 identical pets (same species and level) fuse upward.
+-- Rolled once per hatched pet, whatever the egg or luck; the egg screen shows
+-- these odds. `scale` is how much bigger the pet that follows you is.
+local SIZES = table.freeze({
+	{ id = 0, name = "", multiplier = 1, scale = 1, chance = 0.956 },
+	{ id = 1, name = "Big", multiplier = 2, scale = 1.7, chance = 0.04 },
+	{ id = 2, name = "Huge", multiplier = 5, scale = 2.8, chance = 0.004 },
+})
+
 local TIERS = table.freeze({
 	{ id = 0, name = "Normal", multiplier = 1 },
 	{ id = 1, name = "Golden", multiplier = 2.5 },
@@ -1439,6 +1447,8 @@ return table.freeze({
 	list = list,
 	byId = byId,
 	TIERS = TIERS,
+	SIZES = SIZES,
+	MAX_SIZE = 2,
 	FUSE_COUNT = 5,
 	MAX_TIER = 2,
 	LEVEL_GROWTH = 1.5, -- boost multiplier per inscribed level above the base

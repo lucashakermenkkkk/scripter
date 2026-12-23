@@ -132,7 +132,13 @@ local function grantUnique(player: Player): boolean
 	end
 	local pet = PetService.create(player, Pets.UNIQUE_PET, 0, 46, true)
 	if pet then
-		PetService.equip(player, pet.uid)
+		-- with every slot taken, Equip Best makes room (omni pets come first)
+		local profile = DataService.get(player)
+		if profile and #profile.equipped >= StatsService.get(player).equipSlots then
+			PetService.equipBest(player)
+		else
+			PetService.equip(player, pet.uid)
+		end
 		DataService.saveNow(player)
 		return true
 	end

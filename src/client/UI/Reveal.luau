@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage.Shared
 local Eggs = require(Shared.Config.Eggs)
 local Rarities = require(Shared.Config.Rarities)
+local Formulas = require(Shared.Util.Formulas)
 local Kit = require(script.Parent.Kit)
 local Icons = require(script.Parent.Icons)
 local Windows = require(script.Parent.Windows)
@@ -22,7 +23,7 @@ local C = Kit.Colors
 
 local Reveal = {}
 
-export type Entry = { petId: string, tier: number, level: number, chance: number? }
+export type Entry = { petId: string, tier: number, level: number, chance: number?, size: number? }
 
 local gui: ScreenGui? = nil
 local busy = false
@@ -382,10 +383,35 @@ function Reveal.play(entries: { Entry }, eggId: string?, title: string?)
 		})
 		card.ZIndex = 2
 		table.insert(strokes, Kit.stroke(card, rarity.color, 4))
-		Icons.pet(entry.petId, entry.tier, entry.level, UDim2.fromOffset(220, 220), card, 2.2 + i * 0.25).Position =
-			UDim2.fromOffset(25, 12)
+		-- Big and Huge pets do not fit their card, on purpose
+		local petSize = Formulas.petSize(entry.size)
+		local side = 220 + petSize.id * 45
+		local view = Icons.pet(
+			entry.petId,
+			entry.tier,
+			entry.level,
+			UDim2.fromOffset(side, side),
+			card,
+			2.2 + i * 0.25
+		)
+		view.Position = UDim2.fromOffset(135, 122 - petSize.id * 14)
+		view.AnchorPoint = Vector2.new(0.5, 0.5)
+		if petSize.id > 0 then
+			local sizeLabel = Kit.label({
+				Name = "SizeLabel",
+				Text = `{string.upper(petSize.name)}! x{petSize.multiplier}`,
+				Size = UDim2.fromOffset(260, 40),
+				Position = UDim2.fromScale(0.5, 0) - UDim2.fromOffset(0, 26),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Color = C.Pink,
+				MaxSize = 30,
+				Parent = card,
+			})
+			sizeLabel.ZIndex = 9
+			sizeLabel:SetAttribute("Rainbow", petSize.id >= 2)
+		end
 		Kit.label({
-			Text = Icons.petName(entry.petId, entry.tier),
+			Text = Icons.petName(entry.petId, entry.tier, entry.size),
 			Size = UDim2.new(1, -16, 0, 26),
 			Position = UDim2.fromOffset(8, 236),
 			MaxSize = 16,
@@ -424,7 +450,11 @@ function Reveal.play(entries: { Entry }, eggId: string?, title: string?)
 			tween(pop, 0.55, { Scale = 1 }, Enum.EasingStyle.Back)
 		end)
 	end
-	if bestRarity.glow then
+	local anyHuge = false
+	for _, entry in entries do
+		anyHuge = anyHuge or (entry.size or 0) >= 2
+	end
+	if bestRarity.glow or anyHuge then
 		task.delay(0.45, function()
 			sound("sfx_rare", 0.6)
 		end)

@@ -111,7 +111,8 @@ local commands: { [string]: Command } = {
 		end
 		local tier = Guard.int(args[2], 0, Pets.MAX_TIER) or 0
 		local level = Guard.int(args[3], 1, 45)
-		local pet = PetService.create(player, id, tier, level, true)
+		local size = Guard.int(args[4], 0, Pets.MAX_SIZE)
+		local pet = PetService.create(player, id, tier, level, true, size)
 		return if pet then `gave {id}` else "failed"
 	end,
 	unlockall = function(player)

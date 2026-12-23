@@ -44,7 +44,7 @@ local function publishEquipped(player: Player, profile: Types.Profile)
 	for _, uid in profile.equipped do
 		local pet = findPet(profile, uid)
 		if pet then
-			table.insert(list, { pet.petId, pet.tier, pet.level })
+			table.insert(list, { pet.petId, pet.tier, pet.level, pet.size or 0 })
 		end
 	end
 	player:SetAttribute("EquippedPets", HttpService:JSONEncode(list))
@@ -109,7 +109,8 @@ function PetService.create(
 	petId: string,
 	tier: number?,
 	level: number?,
-	force: boolean?
+	force: boolean?,
+	size: number?
 ): PetInstance?
 	local profile = DataService.get(player)
 	local def = Pets.byId[petId]
@@ -125,7 +126,9 @@ function PetService.create(
 		petId = petId,
 		tier = math.clamp(tier or 0, 0, Pets.MAX_TIER),
 		level = math.clamp(level or def.level, 1, 46),
-		locked = def.soulbound == true,
+		size = if size and size > 0 then math.min(size, Pets.MAX_SIZE) else nil,
+		-- Huge pets start locked: nobody should delete one by accident
+		locked = def.soulbound == true or (size or 0) >= Pets.MAX_SIZE,
 		soulbound = if def.soulbound then true else nil,
 	}
 	table.insert(profile.pets, pet)
@@ -209,7 +212,8 @@ function PetService.remove(player: Player, uids: { string }): number
 	return removed
 end
 
--- Fuses FUSE_COUNT copies (same species, tier and level) into one of the next tier.
+-- Fuses FUSE_COUNT copies (same species, tier and level) into one of the next
+-- tier. The result keeps the size of the pet the player picked.
 function PetService.fuse(player: Player, uid: string): PetInstance?
 	local profile = DataService.get(player)
 	if not profile then
@@ -224,31 +228,22 @@ function PetService.fuse(player: Player, uid: string): PetInstance?
 		return nil
 	end
 	local group: { string } = { base.uid }
-	for _, pet in profile.pets do
+	for _, pet in Formulas.fuseMaterials(profile.pets, base) do
 		if #group >= Pets.FUSE_COUNT then
 			break
 		end
-		if
-			pet.uid ~= base.uid
-			and pet.petId == base.petId
-			and pet.tier == base.tier
-			and pet.level == base.level
-			and not pet.locked
-			and not PetService.isSoulbound(pet)
-		then
-			table.insert(group, pet.uid)
-		end
+		table.insert(group, pet.uid)
 	end
 	if #group < Pets.FUSE_COUNT then
 		Remote.notify(player, `You need {Pets.FUSE_COUNT} identical unlocked pets to fuse`, "error")
 		return nil
 	end
 	local wasEquipped = isEquipped(profile, base.uid)
-	local petId, tier, level = base.petId, base.tier + 1, base.level
+	local petId, tier, level, size = base.petId, base.tier + 1, base.level, base.size
 	-- base may be locked by the player; unlock for the merge
 	base.locked = false
 	PetService.remove(player, group)
-	local result = PetService.create(player, petId, tier, level, true)
+	local result = PetService.create(player, petId, tier, level, true, size)
 	if result and wasEquipped then
 		PetService.equip(player, result.uid)
 	end

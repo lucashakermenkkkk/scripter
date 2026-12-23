@@ -38,7 +38,7 @@ método, não nas promessas de Robux.
 | Área do jogador que cresce e aparece no mapa | 3 | ❌ Ideia: acampamento com vitrine de pets |
 | Minijogos | 3 | ❌ Ideia: corrida de carrinho de mina |
 | Roleta grátis diária | 3 | ❌ Ideia: só grátis, sem versão paga |
-| Pets de tamanhos diferentes, até gigantes | 3 | ❌ Ideia |
+| Pets de tamanhos diferentes, até gigantes | 3 | ✅ **Feito** (Big e Huge) |
 | Risco de perder algo para ganhar mais | 1 | ❌ Ideia: baú "dobrar ou nada" só com minério |
 | Rastros e enfeites só visuais | 2, 3 | ❌ Ideia: rastro de picareta |
 

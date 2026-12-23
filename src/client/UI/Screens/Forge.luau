@@ -339,7 +339,7 @@ local function build(body: Frame): () -> ()
 			Icons.pet(pet.petId, pet.tier, pet.level, UDim2.fromOffset(52, 52), row).Position =
 				UDim2.fromOffset(3, 3)
 			Kit.label({
-				Text = Icons.petName(pet.petId, pet.tier),
+				Text = Icons.petName(pet.petId, pet.tier, pet.size),
 				Size = UDim2.new(1, -66, 0, 18),
 				Position = UDim2.fromOffset(60, 8),
 				Align = Enum.TextXAlignment.Left,
@@ -417,7 +417,7 @@ local function build(body: Frame): () -> ()
 		else
 			local level = forge.level or pet.level
 			Reveal.play(
-				{ { petId = pet.petId, tier = pet.tier, level = level } },
+				{ { petId = pet.petId, tier = pet.tier, level = level, size = pet.size } },
 				nil,
 				`INSCRIBED: {string.upper(Rarities.level(level).name)}{if forge.resonance then " *" else ""}`
 			)

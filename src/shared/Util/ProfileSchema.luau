@@ -159,6 +159,8 @@ function ProfileSchema.reconcile(data: any, now: number): Profile
 		if def then
 			pet.tier = math.clamp(math.floor(finite(pet.tier, 0)), 0, Pets.MAX_TIER)
 			pet.level = math.clamp(math.floor(finite(pet.level, def.level)), 1, 46)
+			local size = math.clamp(math.floor(finite(pet.size, 0)), 0, Pets.MAX_SIZE)
+			pet.size = if size > 0 then size else nil
 			pet.locked = pet.locked == true
 			pet.soulbound = def.soulbound == true or pet.soulbound == true
 			table.insert(pets, pet)

@@ -235,7 +235,7 @@ roblox.implementMethod("Model", "GetBoundingBox", function(model)
 	end
 	return roblox.CFrame.new((minV + maxV) / 2), maxV - minV
 end)
-roblox.implementMethod("Camera", "ViewportPointToRay", function(camera, x, y)
+roblox.implementMethod("Camera", "ScreenPointToRay", function(camera, x, y)
 	return { Origin = camera.CFrame.Position, Direction = camera.CFrame.LookVector }
 end)
 roblox.implementMethod("Workspace", "Raycast", function()

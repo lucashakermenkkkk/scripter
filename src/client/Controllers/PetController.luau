@@ -1,6 +1,6 @@
 --!strict
 -- Pet followers for every player, built locally from the replicated
--- "EquippedPets" attribute (JSON of {petId, tier, level}). Pets trail their
+-- "EquippedPets" attribute (JSON of {petId, tier, level, size}). Pets trail their
 -- owner in an arc; flyers hover and bob, walkers hop. Rare pets carry a Greek
 -- rarity tag; the unique Apeiron pet glows in shifting rainbow colours.
 
@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Pets = require(Shared.Config.Pets)
 local Rarities = require(Shared.Config.Rarities)
+local Formulas = require(Shared.Util.Formulas)
 local MeshLibrary = require(Shared.Models.MeshLibrary)
 local PetModels = require(Shared.Models.PetModels)
 local Kit = require(script.Parent.Parent.UI.Kit)
@@ -22,6 +23,8 @@ local PetController = {}
 
 local FLYERS: { [string]: boolean } = { bird = true, dragon = true, bat = true, fish = true }
 local CULL_DISTANCE = 220
+local ROW, SPREAD = 4, 4.5 -- pets per row, studs per normal pet
+local FLANK, FLANK_BACK = 2.5, 0.5 -- where the big ones walk: beside the owner
 local TAG_LEVEL = 18 -- levels from here up show their Greek name
 
 type Follower = {
@@ -31,6 +34,8 @@ type Follower = {
 	phase: number,
 	current: CFrame,
 	unique: boolean,
+	offset: Vector3, -- place behind the owner
+	lift: number, -- extra height so big pets stand on the ground too
 }
 
 type OwnerState = { key: string, followers: { Follower } }
@@ -49,19 +54,19 @@ local function clear(owner: Player)
 	end
 end
 
-local function rarityTag(model: Model, root: BasePart, level: number, unique: boolean)
+local function rarityTag(model: Model, root: BasePart, level: number, unique: boolean, sizeName: string)
 	local rarity = Rarities.level(level)
 	local _, size = model:GetBoundingBox()
 	local gui = Kit.new("BillboardGui", {
 		Name = "RarityTag",
-		Size = UDim2.fromOffset(150, 22),
+		Size = UDim2.fromOffset(190, 22),
 		StudsOffsetWorldSpace = Vector3.new(0, size.Y * 0.5 + 1.2, 0),
 		LightInfluence = 0,
 		MaxDistance = 60,
 		Parent = root,
 	})
 	local label = Kit.label({
-		Text = if unique then "* APEIRON *" else string.upper(rarity.name),
+		Text = if unique then "* APEIRON *" else string.upper(`{sizeName} {rarity.name}`),
 		Size = UDim2.fromScale(1, 1),
 		Color = rarity.color,
 		MaxSize = 12,
@@ -72,16 +77,46 @@ local function rarityTag(model: Model, root: BasePart, level: number, unique: bo
 	end
 end
 
+-- Where each pet walks (local space). Normal pets trail in rows of four; Big
+-- and Huge ones flank their owner left and right, because behind him they
+-- would stand between the camera and the player.
+local function slotOffsets(list: { { any } }): { Vector3 }
+	local offsets: { Vector3 } = {}
+	local normal: { number } = {}
+	local edge = { [-1] = FLANK, [1] = FLANK } -- first free stud on each side
+	local side = 1
+	for index, entry in list do
+		local size = Formulas.petSize(tonumber(entry[4]))
+		if size.id == 0 then
+			table.insert(normal, index)
+		else
+			local width = SPREAD * size.scale
+			offsets[index] = Vector3.new(side * (edge[side] + width / 2), 0, FLANK_BACK)
+			edge[side] += width
+			side = -side
+		end
+	end
+	for n, index in normal do
+		local row = math.floor((n - 1) / ROW)
+		local inRow = math.min(ROW, #normal - row * ROW)
+		local x = ((n - 1) % ROW - (inRow - 1) / 2) * SPREAD
+		offsets[index] = Vector3.new(x, 0, 5 + row * SPREAD + math.abs(x) * 0.25)
+	end
+	return offsets
+end
+
 local function build(owner: Player, list: { { any } })
 	local followers: { Follower } = {}
 	local character = owner.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local origin = if root then root.CFrame else CFrame.new()
+	local offsets = slotOffsets(list)
 	for index, entry in list do
 		local petId, tier, level = entry[1], entry[2], entry[3]
 		local def = if typeof(petId) == "string" then Pets.byId[petId] else nil
 		if def and typeof(tier) == "number" and typeof(level) == "number" then
-			local model = PetModels.build(def, tier, level)
+			local size = Formulas.petSize(if typeof(entry[4]) == "number" then entry[4] else 0)
+			local model = PetModels.build(def, tier, level, size.scale)
 			model.Name = `{owner.Name}_{def.id}`
 			local petRoot = model.PrimaryPart :: BasePart
 			for _, d in model:GetDescendants() do
@@ -91,8 +126,8 @@ local function build(owner: Player, list: { { any } })
 					d.CastShadow = false
 				end
 			end
-			if level >= TAG_LEVEL or def.unique then
-				rarityTag(model, petRoot, level, def.unique == true)
+			if level >= TAG_LEVEL or def.unique or size.id > 0 then
+				rarityTag(model, petRoot, level, def.unique == true, size.name)
 			end
 			if def.unique then
 				local aura = Instance.new("PointLight")
@@ -103,6 +138,8 @@ local function build(owner: Player, list: { { any } })
 			end
 			-- PivotTo moves every part: outside the Workspace a WeldConstraint
 			-- does not drag Part1 along, and it would lock in the wrong offset.
+			local box, extents = model:GetBoundingBox()
+			local below = petRoot.CFrame.Position.Y - (box.Position.Y - extents.Y / 2)
 			model:PivotTo(origin)
 			model.Parent = folder
 			table.insert(followers, {
@@ -112,6 +149,8 @@ local function build(owner: Player, list: { { any } })
 				phase = index * 1.7,
 				current = origin,
 				unique = def.unique == true,
+				offset = offsets[index] or Vector3.new(0, 0, 5),
+				lift = below * (1 - 1 / size.scale),
 			})
 		end
 	end
@@ -153,17 +192,6 @@ local function watch(owner: Player)
 	sync(owner)
 end
 
--- Slot positions in an arc behind the owner (local space).
-local function slotOffset(index: number, count: number): Vector3
-	local row = math.floor((index - 1) / 4)
-	local inRow = math.min(4, count - row * 4)
-	local column = (index - 1) % 4
-	local spread = 4.5
-	local x = (column - (inRow - 1) / 2) * spread
-	local z = 5 + row * 4.5 + math.abs(x) * 0.25
-	return Vector3.new(x, 0, z)
-end
-
 local function step(dt: number)
 	local camera = Workspace.CurrentCamera
 	local cameraPos = if camera then camera.CFrame.Position else Vector3.zero
@@ -178,7 +206,7 @@ local function step(dt: number)
 		local base = root.CFrame
 		local far = (base.Position - cameraPos).Magnitude > CULL_DISTANCE
 		local moving = root.AssemblyLinearVelocity.Magnitude > 2
-		for index, follower in state.followers do
+		for _, follower in state.followers do
 			if far then
 				if follower.model.Parent then
 					follower.model.Parent = nil
@@ -187,15 +215,17 @@ local function step(dt: number)
 			elseif not follower.model.Parent then
 				follower.model.Parent = folder
 			end
-			local offset = slotOffset(index, #state.followers)
-			local goal = base * CFrame.new(offset)
+			local goal = base * CFrame.new(follower.offset)
 			local height: number
 			if follower.flyer then
 				height = 1.5 + math.sin(t * 3 + follower.phase) * 0.6
 			else
 				height = -1.6 + (if moving then math.abs(math.sin(t * 10 + follower.phase)) * 1.1 else 0)
 			end
-			local position = follower.current.Position:Lerp(goal.Position + Vector3.new(0, height, 0), alpha)
+			local position = follower.current.Position:Lerp(
+				goal.Position + Vector3.new(0, height + follower.lift, 0),
+				alpha
+			)
 			-- Face the owner's heading.
 			local look = base.LookVector
 			local cf = CFrame.lookAt(position, position + Vector3.new(look.X, 0, look.Z))

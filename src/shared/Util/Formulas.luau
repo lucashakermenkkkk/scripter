@@ -19,7 +19,7 @@ local Types = require(script.Parent.Parent.Types)
 
 export type Rng = () -> number
 
-export type PetLike = { uid: string, petId: string, tier: number, level: number }
+export type PetLike = { uid: string, petId: string, tier: number, level: number, size: number? }
 
 export type MultiplierContext = {
 	petBoost: number,
@@ -134,6 +134,45 @@ function Formulas.tierMultiplier(tier: number): number
 	return entry.multiplier
 end
 
+function Formulas.petSize(size: number?): typeof(Pets.SIZES[1])
+	return Pets.SIZES[math.clamp(math.floor(size or 0), 0, Pets.MAX_SIZE) + 1]
+end
+
+-- 0 normal, 1 Big, 2 Huge.
+function Formulas.rollPetSize(rng: Rng): number
+	local weights = {}
+	for i, size in Pets.SIZES do
+		weights[i] = size.chance
+	end
+	return Pets.SIZES[Formulas.pickWeighted(weights, rng())].id
+end
+
+-- Pets that may be spent when fusing `base`: same species, tier and level,
+-- unlocked, never bigger than `base`; the smallest go first.
+function Formulas.fuseMaterials(pets: { Types.PetInstance }, base: Types.PetInstance): { Types.PetInstance }
+	local result = {}
+	for _, pet in pets do
+		if
+			pet.uid ~= base.uid
+			and pet.petId == base.petId
+			and pet.tier == base.tier
+			and pet.level == base.level
+			and (pet.size or 0) <= (base.size or 0)
+			and not pet.locked
+			and not pet.soulbound
+		then
+			table.insert(result, pet)
+		end
+	end
+	table.sort(result, function(a, b)
+		if (a.size or 0) ~= (b.size or 0) then
+			return (a.size or 0) < (b.size or 0)
+		end
+		return a.uid < b.uid
+	end)
+	return result
+end
+
 -- Each inscribed level above the species' base level multiplies the boost.
 function Formulas.levelMultiplier(petId: string, level: number): number
 	local def = Pets.byId[petId]
@@ -143,7 +182,7 @@ function Formulas.levelMultiplier(petId: string, level: number): number
 	return Pets.LEVEL_GROWTH ^ math.max(0, level - def.level)
 end
 
--- Base boost x word level x fusion tier x rebirth resonance x skill.
+-- Base boost x word level x fusion tier x size x rebirth resonance x skill.
 function Formulas.petBoost(pet: PetLike, rebirths: number, skillPetBoost: number): number
 	local def = Pets.byId[pet.petId]
 	if not def then
@@ -152,6 +191,7 @@ function Formulas.petBoost(pet: PetLike, rebirths: number, skillPetBoost: number
 	return def.boost
 		* Formulas.levelMultiplier(pet.petId, pet.level)
 		* Formulas.tierMultiplier(pet.tier)
+		* Formulas.petSize(pet.size).multiplier
 		* (1 + Pets.REBIRTH_RESONANCE * rebirths)
 		* (1 + skillPetBoost)
 end
