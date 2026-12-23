@@ -45,7 +45,7 @@ sempre tem algo bonito para olhar:
 | Pixel Meadows | 13h | azul claro, ensolarado | água | moinho com pás girando |
 | Dusty Dunes | 16h | dourado, quente | areia | arco de rocha em camadas |
 | Frosty Peaks | 9h30 | manhã fria, branca | gelo | farol com feixe girando |
-| Magma Core | 18h | pôr do sol vermelho | lava | vulcão com fumaça e lava |
+| Magma Core | 17h40 | fim de tarde alaranjado | lava | vulcão com fumaça e lava |
 | Cosmic Void | noite | estrelas, roxo | poeira estelar | observatório com planeta |
 | Crystal Caverns | 19h | crepúsculo lilás | cristal líquido | torre de cristal brilhando |
 | Mount Olympus | 7h | amanhecer dourado | nuvens | portão dourado com orbe |
@@ -54,8 +54,8 @@ sempre tem algo bonito para olhar:
 ## 5. Composição de cada ilha
 
 ```
-            (fundo)   MARCO em platô      placa "NEXT"
-                          \                 |
+   colinas        MARCO 2x na plataforma        colinas   (fundo)
+                       placa "NEXT"
    queda d'água <== rio   [  CAMPO DE MINÉRIO  ]   ilhota
                                |
      loja picareta — venda — trilha — ovo — loja mochila
@@ -65,7 +65,11 @@ sempre tem algo bonito para olhar:
 
 - **Frente**: chegada, portal, estações. Área aberta, trilhas.
 - **Meio**: campo de minério (foco principal).
-- **Fundo**: marco grande + cachos de enfeites densos na borda.
+- **Fundo**: marco grande (escala 2x) numa plataforma própria atrás do campo,
+  sempre no eixo da chegada.
+- **Colinas**: terraços em volta da borda, fora da área de jogo, com degraus
+  que dá para pular. Nunca cobrem runas nem ficam na frente da queda.
+- **Nuvens**: um anel logo abaixo da borda, tingido pelo céu da zona.
 - **Borda**: grama escorrendo, camadas de terra, rochas soltas embaixo.
 
 ## 6. Densidade

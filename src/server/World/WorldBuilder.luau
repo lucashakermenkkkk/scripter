@@ -272,7 +272,28 @@ local function buildIsland(
 			Landmarks.lamp(zoneFolder, frame, Vector3.new(x, 0, z), reserved, theme, i == 1)
 		end
 	end
-	Landmarks.islets(world.id, zoneFolder, frame, radius, theme, dress, fallAngle)
+	-- hills on both flanks and beside the landmark; never in front of the fall
+	local hillAngles = {}
+	for _, degrees in { -22, -4, 14, 32, 50, 66, 114, 130, 148, 166, 184, 202 } do
+		local a = math.rad(degrees)
+		local gap = if fallAngle
+			then math.abs(math.atan2(math.sin(a - fallAngle), math.cos(a - fallAngle)))
+			else math.pi
+		if gap > 0.22 then
+			table.insert(hillAngles, a)
+		end
+	end
+	Landmarks.hills(world.id, zoneFolder, frame, radius, hillAngles, reserved, theme, dress)
+	Landmarks.islets(
+		world.id,
+		zoneFolder,
+		frame,
+		radius,
+		theme,
+		dress,
+		{ math.pi / 2, fallAngle or math.pi / 2 }
+	)
+	Landmarks.cloudRing(zoneFolder, frame, radius, 7, theme, dress)
 
 	local decor = Instance.new("Folder")
 	decor.Name = "Decor"
@@ -282,7 +303,7 @@ local function buildIsland(
 	anchors.zones[world.id] = {
 		id = world.id,
 		center = world.center,
-		radius = radius + 30,
+		radius = radius + 50, -- covers the landmark platform and the hills
 		frame = frame,
 		spawn = spawnCf,
 	}
@@ -693,6 +714,18 @@ local function buildHub(folder: Folder, anchors: Anchors, runeRng: Random, nextR
 		table.insert(spokes, { dir * 30, dir * 76 })
 	end
 	Landmarks.paths(hub, frame, spokes, reserved, Color3.fromRGB(186, 182, 176), Random.new(4647))
+
+	-- hills behind the towers, between the portals
+	local hubDress = Random.new(4648)
+	local hillAngles = {}
+	for index = 1, #Worlds.list do
+		local a = Worlds.list[index].center
+		local b = Worlds.list[(index % #Worlds.list) + 1].center
+		local dir = (Vector3.new(a.X, 0, a.Z).Unit + Vector3.new(b.X, 0, b.Z).Unit).Unit
+		table.insert(hillAngles, math.atan2(dir.Z, dir.X))
+	end
+	Landmarks.hills("hub", hub, frame, radius, hillAngles, reserved, theme, hubDress)
+	Landmarks.cloudRing(hub, frame, radius, 7, theme, hubDress)
 
 	local decor = Instance.new("Folder")
 	decor.Name = "Decor"

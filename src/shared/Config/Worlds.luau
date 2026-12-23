@@ -23,7 +23,7 @@ local BRIGHT_VIOLET = rgb(107, 50, 124)
 -- faces.
 local DAY_AMBIENT = rgb(138, 138, 150)
 local WARM_AMBIENT = rgb(150, 132, 120)
-local NIGHT_AMBIENT = rgb(110, 105, 135)
+local NIGHT_AMBIENT = rgb(150, 142, 186)
 
 export type WorldTheme = {
 	ground: Color3,
@@ -66,7 +66,7 @@ local list: { World } = {
 		eggId = "meadow_egg",
 		theme = {
 			ground = BRIGHT_GREEN,
-			groundSide = EARTH_GREEN,
+			groundSide = rgb(124, 88, 58), -- soil: reads against the grass on hills and the mine floor
 			underside = DARK_STONE_GREY,
 			accent = BRIGHT_YELLOW,
 			fog = rgb(190, 228, 255),
@@ -173,7 +173,7 @@ local list: { World } = {
 		center = Vector3.new(0, 120, 520),
 		eggId = "cosmic_egg",
 		theme = {
-			ground = BLACK,
+			ground = rgb(66, 50, 118),
 			groundSide = BRIGHT_VIOLET,
 			underside = BLACK,
 			accent = BRIGHT_BLUE,
@@ -254,7 +254,7 @@ local list: { World } = {
 		center = Vector3.new(-368, 200, -368),
 		eggId = "apeiron_egg",
 		theme = {
-			ground = BLACK,
+			ground = rgb(46, 46, 62),
 			groundSide = BLACK,
 			underside = BLACK,
 			accent = WHITE,

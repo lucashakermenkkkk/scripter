@@ -1,7 +1,7 @@
 --!strict
--- Diorama set dressing (docs/DIRECAO_DE_ARTE.md): one landmark per island on
--- a stepped plateau, a stream that pours off the rim, floating islets, stone
--- paths that lead to every activity and the sea of clouds under the map.
+-- Diorama set dressing (docs/DIRECAO_DE_ARTE.md): one big landmark per island
+-- on a platform behind the ore field, terraced hills around the rim, a stream
+-- that pours off the edge, floating islets, stone paths and clouds.
 -- Everything is plain blocks; moving bits use the client animation tags
 -- (Spin, Bob, Wheel).
 
@@ -337,15 +337,29 @@ local LANDMARKS: { [string]: (Model, CFrame, Theme, Random) -> () } = {
 	apeiron = shatteredCube,
 }
 
--- Two studded steps under the landmark; returns the top frame.
-local function plateau(m: Model, cf: CFrame, theme: Theme): CFrame
-	blk(m, cf, Vector3.new(30, 1.2, 30), Vector3.new(0, 0.6, 0), Voxel.shade(theme.ground, 0.92))
-	blk(m, cf, Vector3.new(21, 1.2, 21), Vector3.new(0, 1.8, 0), Voxel.shade(theme.ground, 1.05))
-	return cf * CFrame.new(0, 2.4, 0)
+local LANDMARK_SCALE = 2
+local PLATFORM_Z = 138 -- behind the ore field, just outside every rune spot
+local PLATFORM_HALF = 26
+
+-- Grows everything in `m` around `pivot` (lights and fires included).
+local function scaleAround(m: Model, pivot: CFrame, k: number)
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			local rel = pivot:ToObjectSpace(d.CFrame)
+			d.Size *= k
+			d.CFrame = pivot * (rel + rel.Position * (k - 1))
+		elseif d:IsA("PointLight") then
+			d.Range = math.min(d.Range * k, 60)
+		elseif d:IsA("Fire") then
+			d.Size = math.min(d.Size * k, 30)
+		elseif d:IsA("Smoke") then
+			d.Size *= k
+		end
+	end
 end
 
--- Builds the island's landmark on the first free candidate spot. Returns its
--- local position (or nil when nothing fit).
+-- The island's landmark at double scale on its own rocky platform behind the
+-- ore field: it closes the view for a player arriving at the front.
 function Landmarks.landmark(
 	biome: string,
 	parent: Instance,
@@ -353,40 +367,137 @@ function Landmarks.landmark(
 	reserved: Reserved,
 	theme: Theme,
 	rng: Random
-): Vector3?
+)
 	local build = LANDMARKS[biome]
 	if not build then
-		return nil
+		return
 	end
-	-- on the sides, between the ore field's reserved circle and the solid
-	-- core of the rim (radius ~90 keeps the 30-stud plateau on solid cells)
-	local spots = {
-		Vector3.new(-90, 0, 0),
-		Vector3.new(90, 0, 0),
-		Vector3.new(-88, 0, -20),
-		Vector3.new(88, 0, -20),
-		Vector3.new(-85, 0, 14),
-		Vector3.new(85, 0, 14),
-	}
-	-- runes can sit on all of those: then sweep both flanks for any free spot
-	for degrees = -34, 10, 2 do
-		for r = 84, 94, 2 do
-			local a = math.rad(degrees)
-			table.insert(spots, Vector3.new(-math.cos(a) * r, 0, math.sin(a) * r))
-			table.insert(spots, Vector3.new(math.cos(a) * r, 0, math.sin(a) * r))
+	local at = Vector3.new(0, 0, PLATFORM_Z)
+	local cf = frame * CFrame.new(at) -- front (-Z) already faces the field
+	local base = Voxel.model("LandmarkPlatform", parent)
+	local w = PLATFORM_HALF * 2
+	blk(base, cf, Vector3.new(w, 9.3, w), Vector3.new(0, 1.2 - 4.65, 0), Voxel.shade(theme.ground, 0.9))
+	blk(base, cf, Vector3.new(w - 7, 1.2, w - 7), Vector3.new(0, 1.8, 0), Voxel.shade(theme.ground, 1.06))
+	-- tapering rock under the platform
+	local y = -8.1
+	for i, h in { 7, 9, 11, 8 } do
+		local rw = w * (1 - i * 0.19)
+		local rock = blk(
+			base,
+			cf,
+			Vector3.new(rw, h, rw),
+			Vector3.new(0, y - h / 2, 0),
+			if i == 1 then theme.groundSide else Voxel.shade(theme.underside, 1.1 - i * 0.05),
+			Enum.Material.SmoothPlastic
+		)
+		rock.CastShadow = false
+		y -= h
+	end
+	local top = cf * CFrame.new(0, 2.4, 0)
+	local m = Voxel.model("Landmark", parent)
+	build(m, top, theme, rng)
+	scaleAround(m, top, LANDMARK_SCALE)
+	-- keep decoration off the platform's front edge
+	for x = -24, 24, 12 do
+		table.insert(reserved, { position = Vector3.new(x, 0, PLATFORM_Z - PLATFORM_HALF), radius = 8 })
+	end
+end
+
+-- ── stepped hills ───────────────────────────────────────────────────────
+
+-- Terraced hills around the rim, outside the playable layout: every step is a
+-- soil block under a wider grass cap (jumpable), a prop on the summit and
+-- rock underneath. `angles` are island-local radians (+X towards +Z). A hill
+-- that would touch a rune or a building slides outwards, then gives up.
+function Landmarks.hills(
+	biome: string,
+	parent: Instance,
+	frame: CFrame,
+	radius: number,
+	angles: { number },
+	reserved: Reserved,
+	theme: Theme,
+	rng: Random
+): number
+	local folder = Instance.new("Folder")
+	folder.Name = "Hills"
+	folder.Parent = parent
+	local built = 0
+	for _, angle in angles do
+		local half = rng:NextNumber(11, 16)
+		local steps = rng:NextInteger(2, 5)
+		local first = radius * 0.86 + half + rng:NextNumber(1, 4)
+		local spot: Vector3? = nil
+		for push = 0, 12, 4 do
+			local r = first + push
+			local p = Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+			if free(reserved, p, half * 1.2) then
+				spot = p
+				break
+			end
 		end
-	end
-	for _, p in spots do
-		if free(reserved, p, 16) then
-			table.insert(reserved, { position = p, radius = 16 })
-			local m = Voxel.model("Landmark", parent)
-			-- face the island centre so the front reads from the ore field
-			local cf = frame * CFrame.lookAt(p, Vector3.new(0, 0, 0.001))
-			build(m, plateau(m, cf, theme), theme, rng)
-			return p
+		if not spot then
+			continue
 		end
+		table.insert(reserved, { position = spot, radius = half * 1.2 })
+		local m = Voxel.model("Hill", folder)
+		local cf = frame * CFrame.new(spot) * CFrame.Angles(0, rng:NextNumber(0.15, 1.4), 0)
+		local w = half * 2
+		local deep = rng:NextNumber(0.68, 1) -- oval footprints, not square pyramids
+		-- root: soil and rock below the island top
+		local root = rng:NextInteger(9, 12) + 0.4 -- never level with the island's whole-stud rock
+		blk(
+			m,
+			cf,
+			Vector3.new(w * 0.94, root, w * deep * 0.94),
+			Vector3.new(0, -root / 2 - 0.1, 0),
+			theme.groundSide,
+			Enum.Material.SmoothPlastic
+		)
+		blk(
+			m,
+			cf,
+			Vector3.new(w * 0.62, 11, w * deep * 0.62),
+			Vector3.new(0, -root - 5.6, 0),
+			theme.underside,
+			Enum.Material.SmoothPlastic
+		)
+		local y = 0
+		local offset = Vector3.zero
+		for i = 1, steps do
+			local h = rng:NextNumber(4, 6.2)
+			blk(
+				m,
+				cf,
+				Vector3.new(w - 1.4, h - 1.1, w * deep - 1.4),
+				offset + Vector3.new(0, y + (h - 1.1) / 2, 0),
+				Voxel.shade(theme.groundSide, 1 + i * 0.06),
+				Enum.Material.SmoothPlastic
+			)
+			blk(
+				m,
+				cf,
+				Vector3.new(w, 1.1, w * deep),
+				offset + Vector3.new(0, y + h - 0.55, 0),
+				Voxel.shade(theme.ground, if i % 2 == 0 then 1.08 else 0.96)
+			)
+			y += h
+			if i < steps then
+				-- terraces lean to one side, so no two hills share a silhouette
+				local next_ = w * rng:NextNumber(0.62, 0.8)
+				local slack = (w - next_) * 0.42
+				offset += Vector3.new(rng:NextNumber(-slack, slack), 0, rng:NextNumber(-slack, slack) * deep)
+				w = next_
+			end
+		end
+		if w * deep > 9 then
+			Decor.place(biome, m, cf * CFrame.new(offset.X, y, offset.Z), rng, theme)
+		else
+			Decor.companion(biome, m, cf * CFrame.new(offset.X, y, offset.Z), rng, theme)
+		end
+		built += 1
 	end
-	return nil
+	return built
 end
 
 -- ── waterfall ───────────────────────────────────────────────────────────
@@ -542,7 +653,7 @@ function Landmarks.islets(
 	radius: number,
 	theme: Theme,
 	rng: Random,
-	avoidAngle: number?
+	avoid: { number }
 )
 	local folder = Instance.new("Folder")
 	folder.Name = "Islets"
@@ -554,12 +665,13 @@ function Landmarks.islets(
 			break
 		end
 		local angle = start + k * math.pi / 3
-		local gap = if avoidAngle
-			then math.abs(math.atan2(math.sin(angle - avoidAngle), math.cos(angle - avoidAngle)))
-			else math.pi
+		local gap = math.pi
+		for _, other in avoid do
+			gap = math.min(gap, math.abs(math.atan2(math.sin(angle - other), math.cos(angle - other))))
+		end
 		-- keep the front (stations, arrival) clear of islets
 		local front = math.abs(math.atan2(math.sin(angle + math.pi / 2), math.cos(angle + math.pi / 2)))
-		if gap < 0.7 or front < 0.9 then
+		if gap < 0.45 or front < 0.9 then
 			continue
 		end
 		local r = radius + rng:NextNumber(42, 58)
@@ -717,10 +829,61 @@ function Landmarks.fieldPosts(
 	end
 end
 
--- ── sea of clouds ───────────────────────────────────────────────────────
+-- ── clouds ──────────────────────────────────────────────────────────────
 
--- Big flat cloud banks far below every island, so the gaps between islands
--- read as sky instead of an empty void.
+-- A chunky core with a lobe on each side and one on top. One tone per cloud colour, so
+-- overlapping banks never flicker.
+local function cloudBank(parent: Instance, cf: CFrame, w: number, d: number, color: Color3)
+	local m = Voxel.model("CloudBank", parent)
+	for _, spec in
+		{
+			{ Vector3.new(w * 0.6, w * 0.26, d), Vector3.zero },
+			{ Vector3.new(w * 0.4, w * 0.17, d * 0.72), Vector3.new(-w * 0.4, -w * 0.03, d * 0.06) },
+			{ Vector3.new(w * 0.36, w * 0.14, d * 0.62), Vector3.new(w * 0.42, -w * 0.04, -d * 0.08) },
+			{ Vector3.new(w * 0.34, w * 0.14, d * 0.6), Vector3.new(-w * 0.07, w * 0.19, d * 0.05) },
+		}
+	do
+		local part = Voxel.block({
+			name = "Puff",
+			size = spec[1],
+			cframe = cf * CFrame.new(spec[2]),
+			color = color,
+			transparency = 0.1,
+			canCollide = false,
+			castShadow = false,
+			parent = m,
+		})
+		part.CanQuery = false
+		part.CanTouch = false
+	end
+end
+
+-- Clouds hugging a zone just below its rim, tinted by its sky.
+function Landmarks.cloudRing(
+	parent: Instance,
+	frame: CFrame,
+	radius: number,
+	count: number,
+	theme: Theme,
+	rng: Random
+)
+	local folder = Instance.new("Folder")
+	folder.Name = "CloudRing"
+	folder.Parent = parent
+	local color = CLOUD:Lerp(theme.fog, 0.3)
+	for k = 1, count do
+		local angle = (k + rng:NextNumber(-0.25, 0.25)) / count * math.pi * 2
+		local w = rng:NextNumber(38, 62)
+		local r = radius + 62 + w / 2 + rng:NextNumber(0, 16)
+		local cf = frame
+			* CFrame.new(math.cos(angle) * r, rng:NextNumber(-34, -14), math.sin(angle) * r)
+			* CFrame.Angles(0, -angle + math.pi / 2 + rng:NextNumber(-0.3, 0.3), 0)
+		cloudBank(folder, cf, w, w * rng:NextNumber(0.5, 0.7), color)
+	end
+end
+
+-- Big cloud banks far below every island, so the gaps between islands read
+-- as sky instead of an empty void.
 function Landmarks.cloudSea(parent: Instance, y: number, reach: number)
 	local folder = Instance.new("Folder")
 	folder.Name = "CloudSea"
@@ -729,32 +892,10 @@ function Landmarks.cloudSea(parent: Instance, y: number, reach: number)
 	for _ = 1, 72 do
 		local angle = rng:NextNumber(0, math.pi * 2)
 		local r = math.sqrt(rng:NextNumber(0, 1)) * reach
-		local m = Voxel.model("SeaCloud", folder)
 		local cf = CFrame.new(math.cos(angle) * r, y + rng:NextNumber(-12, 12), math.sin(angle) * r)
 			* CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
-		-- a wide flat base with two softer bumps on top
 		local w = rng:NextNumber(50, 90)
-		local d = w * rng:NextNumber(0.5, 0.8)
-		for _, spec in
-			{
-				{ Vector3.new(w, 8, d), Vector3.new(0, 0, 0) },
-				{ Vector3.new(w * 0.55, 7, d * 0.6), Vector3.new(-w * 0.12, 7.5, d * 0.05) },
-				{ Vector3.new(w * 0.35, 6, d * 0.45), Vector3.new(w * 0.2, 6.9, -d * 0.1) },
-			}
-		do
-			local part = Voxel.block({
-				name = "Puff",
-				size = spec[1],
-				cframe = cf * CFrame.new(spec[2]),
-				color = CLOUD, -- one tone: overlapping banks never flicker
-				transparency = 0.1,
-				canCollide = false,
-				castShadow = false,
-				parent = m,
-			})
-			part.CanQuery = false
-			part.CanTouch = false
-		end
+		cloudBank(folder, cf, w, w * rng:NextNumber(0.5, 0.8), CLOUD)
 	end
 end
 
