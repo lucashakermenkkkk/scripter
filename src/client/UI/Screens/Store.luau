@@ -33,8 +33,16 @@ local ICONS: { [string]: string } = {
 	icon_potion = "🧪",
 }
 
-local function buy(kind: string, key: string, id: number)
-	if id > 0 then
+-- Luck (and coins, which buy eggs) can't be sold where paid random items are
+-- restricted; the server refuses them too.
+local function blocked(item: { paidRandom: boolean? }): boolean
+	return item.paidRandom == true and player:GetAttribute("PaidRandomAllowed") ~= true
+end
+
+local function buy(kind: string, key: string, id: number, item: { paidRandom: boolean? })
+	if blocked(item) then
+		Toast.show("Not available in your region", "info")
+	elseif id > 0 then
 		if kind == "pass" then
 			MarketplaceService:PromptGamePassPurchase(player, id)
 		else
@@ -103,15 +111,16 @@ local function buildPasses(container: Frame, focus: string?): () -> ()
 			Kit.button({
 				Text = if owned
 					then "OWNED"
+					elseif blocked(pass) then "UNAVAILABLE"
 					elseif pass.id == 0 and not RunService:IsStudio() then "SOON"
 					else `R$ {pass.robux}`,
-				Color = if owned then C.PanelLight else C.Green,
+				Color = if owned or blocked(pass) then C.PanelLight else C.Green,
 				Size = UDim2.new(1, -16, 0, 44),
 				Position = UDim2.new(0, 8, 1, -52),
 				Parent = frame,
 				OnClick = function()
 					if not owned then
-						buy("pass", pass.key, pass.id)
+						buy("pass", pass.key, pass.id, pass)
 					end
 				end,
 			})
@@ -133,13 +142,16 @@ local function buildProducts(container: Frame): () -> ()
 	for index, product in Shop.products do
 		local frame = card(grid, index, product.icon, product.name, product.description, false)
 		Kit.button({
-			Text = if product.id == 0 and not RunService:IsStudio() then "SOON" else `R$ {product.robux}`,
-			Color = C.Green,
+			Text = if blocked(product)
+				then "UNAVAILABLE"
+				elseif product.id == 0 and not RunService:IsStudio() then "SOON"
+				else `R$ {product.robux}`,
+			Color = if blocked(product) then C.PanelLight else C.Green,
 			Size = UDim2.new(1, -16, 0, 44),
 			Position = UDim2.new(0, 8, 1, -52),
 			Parent = frame,
 			OnClick = function()
-				buy("product", product.key, product.id)
+				buy("product", product.key, product.id, product)
 			end,
 		})
 	end
@@ -193,8 +205,11 @@ local function buildPotions(container: Frame): () -> ()
 				Parent = row,
 			})
 			Kit.button({
-				Text = `BUY 💎{potion.gemPrice}`,
-				Color = if profile.gems >= potion.gemPrice then C.Blue else C.RedDark,
+				Text = if blocked(potion) then "UNAVAILABLE" else `BUY 💎{potion.gemPrice}`,
+				Color = if blocked(potion)
+					then C.PanelLight
+					elseif profile.gems >= potion.gemPrice then C.Blue
+					else C.RedDark,
 				Size = UDim2.fromOffset(160, 50),
 				Position = UDim2.new(1, -184, 0.5, 0),
 				AnchorPoint = Vector2.new(1, 0.5),

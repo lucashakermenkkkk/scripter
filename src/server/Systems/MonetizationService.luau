@@ -24,6 +24,8 @@ local studioGrants: { [Player]: { [string]: boolean } } = {}
 local inGroup: { [Player]: boolean } = {}
 local paidRandomRestricted: { [Player]: boolean } = {}
 local handlers: { [string]: ProductHandler } = {}
+
+local POLICY_ATTEMPTS = 3
 local passKeyById: { [number]: string } = {}
 local productKeyById: { [number]: string } = {}
 
@@ -65,10 +67,16 @@ function MonetizationService.isInGroup(player: Player): boolean
 	return inGroup[player] == true
 end
 
--- Paid random items (the gem-priced Mythic Egg) are blocked where the
--- player's region policy restricts them.
+-- Paid random items (the gem-priced Mythic Egg, anything flagged paidRandom in
+-- the Shop config) are blocked where the player's policy restricts them.
+-- Restricted until the policy is known.
 function MonetizationService.paidRandomRestricted(player: Player): boolean
-	return paidRandomRestricted[player] == true
+	return paidRandomRestricted[player] ~= false
+end
+
+-- Can this player buy (or benefit from) this pass, product or potion?
+function MonetizationService.allowed(player: Player, item: { paidRandom: boolean? }): boolean
+	return not (item.paidRandom and MonetizationService.paidRandomRestricted(player))
 end
 
 -- Systems register how each product kind is granted (gems, serverLuck, ...).
@@ -99,7 +107,7 @@ function MonetizationService.simulate(player: Player, key: string): boolean
 	local product = Shop.productByKey[key]
 	if product then
 		local handler = handlers[product.kind]
-		if handler and handler(player, product) then
+		if handler and MonetizationService.allowed(player, product) and handler(player, product) then
 			Remote.notify(player, `[Studio] Simulated product: {product.name}`, "success")
 			return true
 		end
@@ -107,7 +115,32 @@ function MonetizationService.simulate(player: Player, key: string): boolean
 	return false
 end
 
+-- Fail closed: if the policy can't be read, treat paid random items as restricted.
+local function loadPolicy(player: Player)
+	local restricted = true
+	for attempt = 1, POLICY_ATTEMPTS do
+		local ok, policy = pcall(function()
+			return PolicyService:GetPolicyInfoForPlayerAsync(player)
+		end)
+		if ok then
+			restricted = (policy :: any).ArePaidRandomItemsRestricted == true
+			break
+		elseif attempt < POLICY_ATTEMPTS then
+			task.wait(attempt * 2)
+		end
+	end
+	if not player.Parent then
+		return
+	end
+	paidRandomRestricted[player] = restricted
+	-- the store reads this to show "UNAVAILABLE"
+	player:SetAttribute("PaidRandomAllowed", not restricted)
+	Bus.StatsDirty:Fire(player)
+end
+
 local function loadPlayer(player: Player)
+	task.spawn(loadPolicy, player)
+
 	local cache: { [string]: boolean } = {}
 	for _, pass in Shop.passes do
 		if pass.id ~= 0 then
@@ -127,12 +160,6 @@ local function loadPlayer(player: Player)
 		end)
 		inGroup[player] = ok and result == true
 	end
-
-	local ok, policy = pcall(function()
-		return PolicyService:GetPolicyInfoForPlayerAsync(player)
-	end)
-	-- Fail closed: if the policy can't be read, treat paid random items as restricted.
-	paidRandomRestricted[player] = not ok or (policy :: any).ArePaidRandomItemsRestricted == true
 
 	refreshAttributes(player)
 	Bus.StatsDirty:Fire(player)
@@ -160,6 +187,11 @@ local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
 		if DataService.saveNow(player) or not DataService.isPersistent(player) then
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	-- Never granted, so Roblox refunds it.
+	if not MonetizationService.allowed(player, product) then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 

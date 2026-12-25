@@ -73,9 +73,10 @@ local function compute(player: Player): (Types.Stats?, Types.SkillEffects?)
 		omni = omni,
 	})
 
-	local luck = (if passes.luckyHatch then Game.LUCKY_HATCH_LUCK else 1)
+	local luckyHatch = passes.luckyHatch and not MonetizationService.paidRandomRestricted(player)
+	local luck = (if luckyHatch then Game.LUCKY_HATCH_LUCK else 1)
 		* (if luckPotion then 2 else 1)
-		* EventService.serverLuck()
+		* EventService.hatchLuck(player)
 		* (1 + skills.luck)
 		* (1 + skills.all)
 		* omni

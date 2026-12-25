@@ -59,6 +59,10 @@ function BoostService.init()
 		if not id or not potion then
 			return
 		end
+		if not MonetizationService.allowed(player, potion) then
+			Remote.notify(player, "This item is not available in your region", "error")
+			return
+		end
 		if EconomyService.spendGems(player, potion.gemPrice, "Shop", "potion_" .. id) then
 			EconomyService.addPotion(player, id, 1)
 			Remote.notify(player, `Bought a {potion.name}!`, "success")

@@ -73,6 +73,15 @@ function EventService.serverLuck(): number
 	return luck
 end
 
+-- The luck a player's own eggs get: the purchased part is a paid random item
+-- booster, so it skips players whose policy restricts those.
+function EventService.hatchLuck(player: Player): number
+	if MonetizationService.paidRandomRestricted(player) then
+		return if EventService.activeEvent() == "lucky" then 2 else 1
+	end
+	return EventService.serverLuck()
+end
+
 function EventService.setUniqueOwner(name: string)
 	state.uniqueOwner = name
 	broadcast()

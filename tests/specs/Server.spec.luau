@@ -411,6 +411,44 @@ return function(t, Shim)
 		expect(StatsService.get(alice).coinMultiplier > before).toBe(true) -- +25% VIP coins
 	end)
 
+	it("keeps paid luck away from players with restricted paid random items", function()
+		local Monetization = system("MonetizationService")
+		local Shop = Shim.require("src/shared/Config/Shop.luau")
+		Engine.paidRandomRestricted = true
+		local kid = Engine.addPlayer(4699, "Kid")
+		expect(Engine.waitFor(function()
+			return profile(kid) ~= nil and kid:GetAttribute("PaidRandomAllowed") == false
+		end, 3)).toBeTruthy()
+		Engine.paidRandomRestricted = false
+		expect(alice:GetAttribute("PaidRandomAllowed")).toBe(true)
+
+		for _, key in { "luckyHatch", "serverLuck", "coinsSmall", "coinsLarge", "potionKit" } do
+			local item = Shop.passByKey[key] or Shop.productByKey[key]
+			expect(Monetization.allowed(kid, item)).toBe(false)
+			expect(Monetization.allowed(alice, item)).toBe(true)
+		end
+		expect(Monetization.allowed(kid, Shop.passByKey.vip)).toBe(true)
+		expect(Monetization.allowed(kid, Shop.productByKey.gems100)).toBe(true)
+
+		-- the pass and somebody else's Server Luck do nothing for them
+		local luckBefore = StatsService.get(kid).luck
+		local aliceBefore = StatsService.get(alice).luck
+		expect(Monetization.simulate(kid, "serverLuck")).toBe(false)
+		Monetization.simulate(kid, "luckyHatch")
+		expect(Monetization.simulate(alice, "serverLuck")).toBe(true)
+		task.wait(0.4)
+		expect(StatsService.get(kid).luck).toBe(luckBefore)
+		expect(StatsService.get(alice).luck).toBe(aliceBefore * 2)
+
+		-- no luck potion for gems, other potions still sell
+		profile(kid).gems = 1000
+		Engine.fire(kid, "BuyPotion", "luck2x")
+		expect(profile(kid).gems).toBe(1000)
+		Engine.fire(kid, "BuyPotion", "power2x")
+		expect(profile(kid).gems).toBe(1000 - Shop.potionById.power2x.gemPrice)
+		Engine.removePlayer(kid)
+	end)
+
 	it("spawns everyone on the shared R15 rig at R6 height and respawns the dead", function()
 		local body = Engine.avatarRules.AvatarRules.AvatarBodyRules
 		expect(body.AvatarType).toBe(roblox.Enum.GameAvatarType.R15)

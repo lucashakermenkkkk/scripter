@@ -5,6 +5,7 @@
 -- purchases are simulated in Studio and hidden in live servers.
 
 export type Potion = {
+	paidRandom: boolean?, -- luck, or currency that buys eggs: blocked where paid random items are restricted
 	id: string,
 	name: string,
 	description: string,
@@ -14,6 +15,7 @@ export type Potion = {
 }
 
 export type GamePass = {
+	paidRandom: boolean?, -- luck, or currency that buys eggs: blocked where paid random items are restricted
 	key: string,
 	id: number,
 	name: string,
@@ -23,6 +25,7 @@ export type GamePass = {
 }
 
 export type Product = {
+	paidRandom: boolean?, -- luck, or currency that buys eggs: blocked where paid random items are restricted
 	key: string,
 	id: number,
 	name: string,
@@ -46,6 +49,7 @@ local potions: { Potion } = {
 	},
 	{
 		id = "luck2x",
+		paidRandom = true,
 		name = "Luck Potion",
 		description = "2x egg luck and gem drops for 15 minutes",
 		duration = 900,
@@ -97,6 +101,7 @@ local passes: { GamePass } = {
 	},
 	{
 		key = "luckyHatch",
+		paidRandom = true,
 		id = 2130481073,
 		name = "Lucky Hatch",
 		description = "1.5x luck on every egg",
@@ -172,6 +177,7 @@ local products: { Product } = {
 	},
 	{
 		key = "serverLuck",
+		paidRandom = true,
 		id = 0,
 		name = "Server Luck x2",
 		description = "2x luck for EVERYONE in the server for 15 minutes",
@@ -182,6 +188,7 @@ local products: { Product } = {
 	},
 	{
 		key = "coinsSmall",
+		paidRandom = true,
 		id = 0,
 		name = "Coin Stack",
 		description = "10 minutes of your best mining income",
@@ -192,6 +199,7 @@ local products: { Product } = {
 	},
 	{
 		key = "coinsLarge",
+		paidRandom = true,
 		id = 0,
 		name = "Coin Mountain",
 		description = "60 minutes of your best mining income",
@@ -202,6 +210,7 @@ local products: { Product } = {
 	},
 	{
 		key = "potionKit",
+		paidRandom = true,
 		id = 0,
 		name = "Potion Kit",
 		description = "3 of every potion",
